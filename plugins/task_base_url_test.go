@@ -75,8 +75,8 @@ func TestBuiltinVideoPluginsNormalizeCompatibleBaseURL(t *testing.T) {
 			key:     "jimeng",
 			base:    "https://relay.example.com/jimeng",
 			request: map[string]any{"prompt": "a cat"},
-			ctx:     map[string]any{"upstreamModel": "jimeng_high_aes_general_v21_L", "apiKey": "sk-relay"},
-			want:    "https://relay.example.com/jimeng/?Action=CVSync2AsyncSubmitTask&Version=2022-08-31",
+			ctx:     map[string]any{"upstreamModel": "jimeng_vgfm_t2v_l20", "apiKey": "sk-relay", "upstream": map[string]any{"kind": "new_api"}},
+			want:    "https://relay.example.com/jimeng/jimeng/api/common/v3/submit_task_v2",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

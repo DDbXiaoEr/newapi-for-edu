@@ -15,6 +15,28 @@ import (
 // acquire Lock when swapping writers and closing old files.
 var LogWriterMu sync.RWMutex
 
+// LogWriter and ErrorLogWriter write to gin.DefaultWriter and
+// gin.DefaultErrorWriter as they are at write time. Middleware that keeps its
+// writer from startup, such as the gin access logger and panic recovery, must
+// use them: log rotation swaps the gin writers and closes the old log file.
+var (
+	LogWriter      io.Writer = currentLogWriter{}
+	ErrorLogWriter io.Writer = currentLogWriter{errorStream: true}
+)
+
+type currentLogWriter struct {
+	errorStream bool
+}
+
+func (w currentLogWriter) Write(p []byte) (int, error) {
+	LogWriterMu.RLock()
+	defer LogWriterMu.RUnlock()
+	if w.errorStream {
+		return gin.DefaultErrorWriter.Write(p)
+	}
+	return gin.DefaultWriter.Write(p)
+}
+
 func syslogWriter() io.Writer {
 	w := gin.DefaultWriter
 	if w == nil {

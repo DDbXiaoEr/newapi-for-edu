@@ -22,11 +22,9 @@ import { MonitoringSettingsSection } from '../integrations/monitoring-settings-s
 import { WorkerSettingsSection } from '../integrations/worker-settings-section'
 import { LogSettingsSection } from '../maintenance/log-settings-section'
 import { PerformanceSection } from '../maintenance/performance-section'
-import { SyslogSettingsSection } from '../maintenance/syslog-settings-section'
 import { UpdateCheckerSection } from '../maintenance/update-checker-section'
 import type { OperationsSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
-import { ArtifactStorageSection } from './artifact-storage-section'
 
 const OPERATIONS_SECTIONS = [
   {
@@ -44,11 +42,10 @@ const OPERATIONS_SECTIONS = [
   },
   {
     id: 'alerts',
-    titleKey: 'Monitoring & Alerts',
+    titleKey: 'Model performance metrics',
     build: (settings: OperationsSettings) => (
       <MonitoringSettingsSection
         defaultValues={{
-          QuotaRemindThreshold: settings.QuotaRemindThreshold,
           'perf_metrics_setting.enabled':
             settings['perf_metrics_setting.enabled'] ?? true,
           'perf_metrics_setting.flush_interval':
@@ -63,10 +60,12 @@ const OPERATIONS_SECTIONS = [
   },
   {
     id: 'email',
-    titleKey: 'SMTP Email',
+    titleKey: 'Email & Notifications',
     build: (settings: OperationsSettings) => (
       <EmailSettingsSection
         defaultValues={{
+          QuotaRemindEnabled: settings.QuotaRemindEnabled,
+          QuotaRemindThreshold: settings.QuotaRemindThreshold,
           SMTPServer: settings.SMTPServer,
           SMTPPort: settings.SMTPPort,
           SMTPAccount: settings.SMTPAccount,
@@ -99,46 +98,12 @@ const OPERATIONS_SECTIONS = [
     titleKey: 'Log Maintenance',
     build: (settings: OperationsSettings) => (
       <LogSettingsSection
-        defaultEnabled={Boolean(settings.LogConsumeEnabled)}
-        syslogEnabled={Boolean(settings.SyslogEnabled)}
-      />
-    ),
-  },
-  {
-    id: 'syslog',
-    titleKey: 'Syslog Settings',
-    build: (settings: OperationsSettings) => (
-      <SyslogSettingsSection
         defaultValues={{
-          SyslogEnabled: settings.SyslogEnabled,
-          SyslogNetwork: settings.SyslogNetwork,
-          SyslogAddr: settings.SyslogAddr,
-          SyslogTag: settings.SyslogTag,
-          SyslogHostname: settings.SyslogHostname,
-        }}
-      />
-    ),
-  },
-  {
-    id: 'artifact-storage',
-    titleKey: 'Artifact Storage',
-    build: (settings: OperationsSettings) => (
-      <ArtifactStorageSection
-        defaultValues={{
-          'task_artifact_store.mode':
-            settings['task_artifact_store.mode'] ?? 'upstream',
-          'task_artifact_store.endpoint':
-            settings['task_artifact_store.endpoint'] ?? '',
-          'task_artifact_store.bucket':
-            settings['task_artifact_store.bucket'] ?? '',
-          'task_artifact_store.region':
-            settings['task_artifact_store.region'] ?? '',
-          'task_artifact_store.access_key':
-            settings['task_artifact_store.access_key'] ?? '',
-          'task_artifact_store.prefix':
-            settings['task_artifact_store.prefix'] ?? '',
-          'task_artifact_store.path_style':
-            settings['task_artifact_store.path_style'] ?? true,
+          LogConsumeEnabled: Boolean(settings.LogConsumeEnabled),
+          'log_setting.user_export_enabled':
+            settings['log_setting.user_export_enabled'] ?? true,
+          'log_setting.max_range_days':
+            settings['log_setting.max_range_days'] ?? 365,
         }}
       />
     ),

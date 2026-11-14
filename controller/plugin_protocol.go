@@ -42,7 +42,18 @@ type pluginProtocolBridgeDeps struct {
 	admissionTimeout   time.Duration
 	getByTaskId        func(int, string) (*model.Task, bool, error)
 	resolvePlugin      func(constant.TaskPlatform) (*pluginruntime.LoadedPlugin, *pluginruntime.RoutingGeneration, bool)
+	// imagePollInterval, pollTask and downloadImage serve the synchronous
+	// OpenAI Images protocol: an asynchronous upstream image task is polled
+	// inside the request, and b64_json responses download each image URL.
+	imagePollInterval time.Duration
+	pollTask          func(context.Context, *model.Task) error
+	downloadImage     func(url string) (mimeType string, base64Data string, err error)
 }
+
+// taskPluginImagePollInterval paces the in-request polling of asynchronous
+// image tasks. Legacy DashScope text-to-image jobs finish within tens of
+// seconds, so a short interval keeps the synchronous response prompt.
+const taskPluginImagePollInterval = 3 * time.Second
 
 func defaultPluginProtocolBridgeDeps() pluginProtocolBridgeDeps {
 	timeout := time.Duration(constant.TaskPluginProtocolTimeoutSeconds) * time.Second
@@ -78,6 +89,9 @@ func defaultPluginProtocolBridgeDeps() pluginProtocolBridgeDeps {
 		admissionTimeout:   pluginruntime.DefaultCallTimeout,
 		getByTaskId:        model.GetByTaskId,
 		resolvePlugin:      resolveTaskPluginForProtocolRetrieve,
+		imagePollInterval:  taskPluginImagePollInterval,
+		pollTask:           pollTaskPluginImageTask,
+		downloadImage:      service.GetImageFromUrl,
 	}
 }
 
@@ -127,6 +141,15 @@ func (d pluginProtocolBridgeDeps) withDefaults() pluginProtocolBridgeDeps {
 	}
 	if d.resolvePlugin == nil {
 		d.resolvePlugin = defaults.resolvePlugin
+	}
+	if d.imagePollInterval <= 0 {
+		d.imagePollInterval = defaults.imagePollInterval
+	}
+	if d.pollTask == nil {
+		d.pollTask = defaults.pollTask
+	}
+	if d.downloadImage == nil {
+		d.downloadImage = defaults.downloadImage
 	}
 	return d
 }
@@ -504,13 +527,7 @@ func streamTaskPluginProtocol(
 		}
 		args := []any{rendererContext, viewValue}
 		if previous.Present {
-			previousValue, stateErr := previous.PluginValue()
-			if stateErr != nil {
-				logger.LogError(c, "decode task protocol state failed: "+stateErr.Error())
-				writeTaskPluginProtocolFailure(c, machine, lastStatus)
-				return
-			}
-			args = append(args, previousValue)
+			args = append(args, previous.PluginValue())
 		}
 		value, callErr := pinned.Plugin.Engine.CallPathWithAdmissionTimeout(observationContext, deps.admissionTimeout, "protocols", []string{pinned.Protocol, "renderEvents"}, args...)
 		hookElapsed := deps.now().Sub(hookStarted)
@@ -626,7 +643,6 @@ func waitForTaskPluginProtocolTick(
 		case <-observationContext.Done():
 			return false
 		case <-heartbeatTicker.C:
-			helper.ExtendWriteDeadline(c)
 			if err := writeTaskPluginProtocolHeartbeat(c); err != nil {
 				return false
 			}
@@ -948,6 +964,10 @@ func retrieveTaskPluginResponse(c *gin.Context, deps pluginProtocolBridgeDeps) {
 		writeTaskPluginResponseNotFound(c, responseID, "missing")
 		return
 	}
+	if !task.ResultRetrievable() {
+		writeTaskPluginResponseNotFound(c, responseID, "result_discarded")
+		return
+	}
 
 	plugin, generation, ok := deps.resolvePlugin(task.Platform)
 	if !ok || plugin == nil {
@@ -1139,16 +1159,14 @@ func writeTaskPluginProtocolTimeoutResponse(
 	c.JSON(http.StatusOK, response)
 }
 
-func taskPluginProtocolJSONValue(value any) (any, error) {
-	encoded, err := common.Marshal(value)
+// taskPluginProtocolJSONValue encodes a task view for a hook, which receives
+// it parsed from the text.
+func taskPluginProtocolJSONValue(view dto.TaskView) (any, error) {
+	encoded, err := common.Marshal(view)
 	if err != nil {
 		return nil, err
 	}
-	var decoded any
-	if err = common.Unmarshal(encoded, &decoded); err != nil {
-		return nil, err
-	}
-	return decoded, nil
+	return pluginruntime.RawJSON(encoded), nil
 }
 
 func taskPluginProtocolRendererContext(
@@ -1164,39 +1182,11 @@ func taskPluginProtocolRendererContext(
 	if pinned.Plugin == nil {
 		return nil, errors.New("task artifact projection is unavailable")
 	}
-
-	artifacts, err := taskjsplugin.New(pinned.Plugin).ListArtifacts(task)
-	if err != nil {
-		return nil, fmt.Errorf("project task artifacts: %w", err)
-	}
-	artifacts, err = validateProjectedTaskArtifacts(artifacts)
+	artifacts, err := taskjsplugin.RendererArtifacts(pinned.Plugin, task, artifactContentURL)
 	if err != nil {
 		return nil, err
 	}
-	if len(artifacts) > 0 && artifactContentURL == nil {
-		return nil, errors.New("task artifact projection is unavailable")
-	}
-
-	rendererArtifacts := make(map[string]any, len(artifacts))
-	for _, artifact := range artifacts {
-		contentURL, buildErr := artifactContentURL(task.TaskID, artifact.Key)
-		if buildErr != nil {
-			logger.LogWarn(context.Background(), "task artifact content URL unavailable for %s/%s: %s", task.TaskID, artifact.Key, buildErr.Error())
-			continue
-		}
-		item := map[string]any{
-			"key":  artifact.Key,
-			"type": artifact.Type,
-			"url":  contentURL,
-		}
-		if artifact.MimeType != "" {
-			item["mimeType"] = artifact.MimeType
-		}
-		rendererArtifacts[artifact.Key] = item
-	}
-	if len(rendererArtifacts) > 0 {
-		rendererContext["artifacts"] = rendererArtifacts
-	}
+	rendererContext["artifacts"] = artifacts
 	return rendererContext, nil
 }
 
@@ -1226,7 +1216,6 @@ func writeTaskPluginProtocolEvent(c *gin.Context, event dto.PluginResponsesStrea
 	if err != nil {
 		return err
 	}
-	helper.ExtendWriteDeadline(c)
 	if _, err = c.Writer.Write([]byte("event: " + event.Type + "\n")); err != nil {
 		return err
 	}

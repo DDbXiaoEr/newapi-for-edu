@@ -281,10 +281,6 @@ func InitResources() error {
 	common.LogModInitTime("init http client", stepStart)
 
 	stepStart = time.Now()
-	service.InitTokenEncoders()
-	common.LogModInitTime("init token encoders", stepStart)
-
-	stepStart = time.Now()
 	err = model.InitDB()
 	if err != nil {
 		common.FatalLog("failed to initialize database: " + err.Error())

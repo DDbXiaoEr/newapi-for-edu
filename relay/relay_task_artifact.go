@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -111,7 +112,7 @@ func (s *taskArtifactSource) ListArtifacts() ([]types.TaskArtifact, error) {
 }
 
 func (s *taskArtifactSource) BuildContentRequest(artifactKey string) (*service.TaskArtifactFetchRequest, error) {
-	descriptor, err := s.contentProvider.BuildContentRequest(s.task, artifactKey, relaychannel.TaskArtifactClientRequest{
+	descriptor, err := s.contentProvider.BuildContentRequest(context.Background(), s.task, artifactKey, relaychannel.TaskArtifactClientRequest{
 		Method: http.MethodGet,
 	})
 	if err != nil {

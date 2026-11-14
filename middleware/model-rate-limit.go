@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -96,10 +97,20 @@ func modelRateLimitIdentity(c *gin.Context) string {
 	return "user:" + strconv.Itoa(c.GetInt("id"))
 }
 
+// rateLimitSubject appends the group suffix a group with its own limit gets,
+// so that group's requests are counted separately.
+func rateLimitSubject(c *gin.Context, subject string) string {
+	identity := modelRateLimitIdentity(c)
+	if index := strings.Index(subject, ":"); index >= 0 {
+		identity += subject[index:]
+	}
+	return identity
+}
+
 // Redis限流处理器
-func redisRateLimitHandler(duration int64, totalMaxCount, successMaxCount int) gin.HandlerFunc {
+func redisRateLimitHandler(subject string, duration int64, totalMaxCount, successMaxCount int) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		identity := modelRateLimitIdentity(c)
+		identity := rateLimitSubject(c, subject)
 		ctx := context.Background()
 		rdb := common.RDB
 
@@ -152,11 +163,11 @@ func redisRateLimitHandler(duration int64, totalMaxCount, successMaxCount int) g
 }
 
 // 内存限流处理器
-func memoryRateLimitHandler(duration int64, totalMaxCount, successMaxCount int) gin.HandlerFunc {
+func memoryRateLimitHandler(subject string, duration int64, totalMaxCount, successMaxCount int) gin.HandlerFunc {
 	inMemoryRateLimiter.Init(time.Duration(setting.ModelRequestRateLimitDurationMinutes) * time.Minute)
 
 	return func(c *gin.Context) {
-		identity := modelRateLimitIdentity(c)
+		identity := rateLimitSubject(c, subject)
 		totalKey := ModelRequestRateLimitCountMark + identity
 		successKey := ModelRequestRateLimitSuccessCountMark + identity
 
@@ -210,18 +221,21 @@ func ModelRequestRateLimit() func(c *gin.Context) {
 			group = common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 		}
 
-		//获取分组的限流配置
+		// 获取分组的限流配置。配置了独立限流的分组按用户和分组单独计数，
+		// 其余分组共用该用户的全局计数
+		subject := strconv.Itoa(c.GetInt("id"))
 		groupTotalCount, groupSuccessCount, found := setting.GetGroupRateLimit(group)
 		if found {
 			totalMaxCount = groupTotalCount
 			successMaxCount = groupSuccessCount
+			subject += ":" + group
 		}
 
 		// 根据存储类型选择并执行限流处理器
 		if common.RedisEnabled {
-			redisRateLimitHandler(duration, totalMaxCount, successMaxCount)(c)
+			redisRateLimitHandler(subject, duration, totalMaxCount, successMaxCount)(c)
 		} else {
-			memoryRateLimitHandler(duration, totalMaxCount, successMaxCount)(c)
+			memoryRateLimitHandler(subject, duration, totalMaxCount, successMaxCount)(c)
 		}
 	}
 }

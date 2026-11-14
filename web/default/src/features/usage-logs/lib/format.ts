@@ -336,7 +336,8 @@ export function hasAnyCacheTokens(
     (other.image_cache_tokens || 0) > 0 ||
     (other.cache_creation_tokens || 0) > 0 ||
     (other.cache_creation_tokens_5m || 0) > 0 ||
-    (other.cache_creation_tokens_1h || 0) > 0
+    (other.cache_creation_tokens_1h || 0) > 0 ||
+    (other.cache_creation_tokens_12h || 0) > 0
   )
 }
 
@@ -455,8 +456,10 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'token.delete_batch': 'API token batch deletion',
   'token.key_view': 'API token key access',
   'token.key_view_batch': 'API token batch key access',
-  'access_token.generate': 'Generated a system access token',
-  'access_token.revoke': 'Revoked the system access token',
+  'access_token.generate': 'Created an access token',
+  'access_token.revoke': 'Revoked an access token',
+  'access_token.rename': 'Renamed an access token',
+  'access_token.update': 'Changed access token permissions',
   'user.2fa_setup': 'Started two-factor authentication setup',
   'user.2fa_enable': 'Enabled two-factor authentication',
   'user.2fa_disable_self': 'Disabled two-factor authentication',

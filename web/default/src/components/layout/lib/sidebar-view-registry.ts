@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { type TFunction } from 'i18next'
 
 import { SYSTEM_SETTINGS_VIEW } from '../config/system-settings.config'
-import type { NavGroup, SidebarView } from '../types'
+import type { NavGroup, SidebarBadges, SidebarView } from '../types'
 
 /**
  * Registered nested sidebar views.
@@ -52,8 +52,10 @@ export function resolveSidebarView(pathname: string): SidebarView | null {
  */
 export function getNavGroupsForPath(
   pathname: string,
-  t: TFunction
+  t: TFunction,
+  badges?: SidebarBadges
 ): NavGroup[] | null {
   const view = resolveSidebarView(pathname)
-  return view ? view.getNavGroups(t) : null
+  if (!view) return null
+  return badges ? view.getNavGroups(t, badges) : view.getNavGroups(t, {})
 }

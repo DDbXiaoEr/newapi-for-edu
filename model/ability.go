@@ -9,6 +9,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/samber/lo"
 	"gorm.io/gorm"
@@ -111,20 +112,29 @@ func GetChannel(
 	// A pinned model is authoritative: candidates come from the explicit binding
 	// instead of the abilities table. Unpinned models keep the legacy path.
 	if ids, ok := groupBoundChannelIDs(group, model); ok {
-		return selectChannelFromAbilities(boundAbilitiesForModel(ids, model), model, retry, filters)
+		return selectChannelFromAbilities(group, boundAbilitiesForModel(ids, model), model, retry, filters)
 	}
 	var abilities []Ability
 	err := DB.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, model, true).Order("priority DESC, weight DESC").Find(&abilities).Error
 	if err != nil {
 		return nil, err
 	}
-	return selectChannelFromAbilities(abilities, model, retry, filters)
+	return selectChannelFromAbilities(group, abilities, model, retry, filters)
 }
 
 // selectChannelFromAbilities applies request filters and the priority/weight
 // selection to a candidate ability set.
-func selectChannelFromAbilities(abilities []Ability, model string, retry int, filters []dto.ChannelFilter) (*Channel, error) {
+func selectChannelFromAbilities(group string, abilities []Ability, model string, retry int, filters []dto.ChannelFilter) (*Channel, error) {
 	abilities = filterAbilitiesByConstraints(abilities, model, filters)
+	// Like the memory cache, retry with the routing name (for example without
+	// @ modifiers) when no channel serves the exact name.
+	if normalized := ratio_setting.RoutingMatchModelName(model); len(abilities) == 0 && normalized != "" && normalized != model {
+		err := DB.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, normalized, true).Order("priority DESC, weight DESC").Find(&abilities).Error
+		if err != nil {
+			return nil, err
+		}
+		abilities = filterAbilitiesByConstraints(abilities, model, filters)
+	}
 	if len(abilities) > 0 {
 		priorities := make([]int64, 0)
 		seen := make(map[int64]bool)
