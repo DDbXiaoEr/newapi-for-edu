@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -47,8 +48,10 @@ func performHeaderNavRequest(t *testing.T, handler gin.HandlerFunc, authenticate
 	var accessToken string
 	if authenticated {
 		previousRedis := common.RedisEnabled
-		db := testdb.OpenBound(t, &model.DB, &model.LOG_DB, model.InitColumnNames, testdb.Options{Models: []any{&model.User{}}})
+		db := testdb.Open(t, testdb.Options{Models: []any{&model.User{}, &model.Option{}}, MaxOpen: 1})
+		model.DB = db
 		common.RedisEnabled = false
+		require.NoError(t, model.EnsureLegacyAccessTokenRetireAt(time.Now().Unix()))
 		t.Cleanup(func() {
 			common.RedisEnabled = previousRedis
 		})

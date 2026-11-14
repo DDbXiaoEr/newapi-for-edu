@@ -87,6 +87,8 @@ type userSessionCacheEntry struct {
 	RevokedAt           int64
 	RevokedReason       string
 	CacheSchema         int
+	CacheExpiresAt      int64
+	CacheMAC            string `json:"-"`
 }
 
 func (session *UserSession) cacheEntry() *userSessionCacheEntry {
@@ -281,6 +283,10 @@ func getUserSessionCache(sid string) (*userSessionCacheEntry, error) {
 	if entry.CacheSchema != userSessionCacheSchema || entry.SID != sid || entry.UserID <= 0 || entry.Version <= 0 || entry.UserAuthVersion <= 0 {
 		return nil, fmt.Errorf("user session cache schema is stale")
 	}
+	mac, err := authCacheMAC(userSessionCacheKey(sid), entry)
+	if err != nil || !validAuthCacheMAC(mac, entry.CacheMAC, entry.CacheExpiresAt) {
+		return nil, fmt.Errorf("user session cache integrity check failed")
+	}
 	if entry.Status != UserSessionStatusActive || entry.RevokedAt != 0 || entry.ExpiresAt <= time.Now().Unix() {
 		return nil, ErrUserSessionInactive
 	}
@@ -311,7 +317,15 @@ func writeUserSessionCache(entry *userSessionCacheEntry, cacheDeadline time.Time
 		if sessionTTL < time.Millisecond {
 			return errUserSessionCacheObservationStale
 		}
-		redisExpiration = sessionExpiresAt.UnixMilli()
+		cacheExpiresAt := cacheDeadline
+		if sessionExpiresAt.Before(cacheExpiresAt) {
+			cacheExpiresAt = sessionExpiresAt
+		}
+		if cacheExpiresAt.Sub(now) < time.Millisecond {
+			return errUserSessionCacheObservationStale
+		}
+		redisExpiration = cacheExpiresAt.UnixMilli()
+		entry.CacheExpiresAt = redisExpiration
 	} else {
 		ttl := min(sessionTTL, time.Duration(userCacheTTLSeconds())*time.Second)
 		if ttl <= 0 {
@@ -321,9 +335,14 @@ func writeUserSessionCache(entry *userSessionCacheEntry, cacheDeadline time.Time
 		if redisExpiration <= 0 {
 			redisExpiration = 1
 		}
+		entry.CacheExpiresAt = now.UnixMilli() + redisExpiration
 	}
 	entry.CacheSchema = userSessionCacheSchema
 	entry.PreviousRefreshHash = strings.TrimSpace(entry.PreviousRefreshHash)
+	mac, err := authCacheMAC(userSessionCacheKey(entry.SID), entry)
+	if err != nil {
+		return err
+	}
 	const script = `
 local current_status = redis.call('HGET', KEYS[1], 'Status')
 local current_version = tonumber(redis.call('HGET', KEYS[1], 'Version') or '0')
@@ -339,7 +358,8 @@ redis.call('HSET', KEYS[1],
   'RefreshHash', ARGV[6], 'PreviousRefreshHash', ARGV[7], 'PreviousValidUntil', ARGV[8],
   'LoginMethod', ARGV[9], 'IP', ARGV[10], 'UserAgent', ARGV[11],
   'CreatedAt', ARGV[12], 'LastActiveAt', ARGV[13], 'ExpiresAt', ARGV[14],
-  'RevokedAt', ARGV[15], 'RevokedReason', ARGV[16], 'CacheSchema', ARGV[17])
+  'RevokedAt', ARGV[15], 'RevokedReason', ARGV[16], 'CacheSchema', ARGV[17],
+  'CacheExpiresAt', ARGV[19], 'CacheMAC', ARGV[20])
 if ARGV[5] == 'active' then
   redis.call('PEXPIREAT', KEYS[1], ARGV[18])
 else
@@ -351,6 +371,7 @@ return 1`
 		entry.RefreshHash, entry.PreviousRefreshHash, entry.PreviousValidUntil,
 		entry.LoginMethod, entry.IP, entry.UserAgent, entry.CreatedAt, entry.LastActiveAt,
 		entry.ExpiresAt, entry.RevokedAt, entry.RevokedReason, entry.CacheSchema, redisExpiration,
+		entry.CacheExpiresAt, mac,
 	).Int()
 	if err != nil {
 		return err

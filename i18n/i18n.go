@@ -176,6 +176,40 @@ func GetLangFromContext(c *gin.Context) string {
 	return DefaultLang
 }
 
+// StatedLang returns the language the user explicitly stated in their saved
+// settings, or the request's language when they stated none.
+func StatedLang(c *gin.Context) string {
+	if c == nil {
+		return ""
+	}
+	userSetting, settingLoaded := common.GetContextKeyType[dto.UserSetting](c, constant.ContextKeyUserSetting)
+	if settingLoaded && userSetting.Language != "" {
+		normalized := normalizeLang(userSetting.Language)
+		if IsSupported(normalized) {
+			return normalized
+		}
+	}
+	if !settingLoaded && userLangLoaderFunc != nil {
+		if userId, exists := c.Get("id"); exists {
+			if uid, ok := userId.(int); ok && uid > 0 {
+				if lang := userLangLoaderFunc(uid); lang != "" {
+					normalized := normalizeLang(lang)
+					if IsSupported(normalized) {
+						return normalized
+					}
+				}
+			}
+		}
+	}
+	if lang := c.GetString(string(constant.ContextKeyLanguage)); lang != "" {
+		normalized := normalizeLang(lang)
+		if IsSupported(normalized) {
+			return normalized
+		}
+	}
+	return ParseAcceptLanguage(c.GetHeader("Accept-Language"))
+}
+
 // ParseAcceptLanguage parses the Accept-Language header and returns the preferred language
 func ParseAcceptLanguage(header string) string {
 	if header == "" {

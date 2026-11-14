@@ -2,9 +2,6 @@ package common
 
 import "strings"
 
-// ZImagePromptExtendMultiplier is the legacy Ali image request surcharge.
-const ZImagePromptExtendMultiplier = 2
-
 var (
 	// OpenAIResponseOnlyModels is a list of models that are only available for OpenAI responses.
 	OpenAIResponseOnlyModels = []string{
@@ -34,13 +31,6 @@ var (
 		"flux.1-",
 		"seedream",
 	}
-	OpenAITextModels = []string{
-		"gpt-",
-		"o1",
-		"o3",
-		"o4",
-		"chatgpt",
-	}
 )
 
 func IsOpenAIResponseOnlyModel(modelName string) bool {
@@ -61,16 +51,6 @@ func IsImageGenerationModel(modelName string) bool {
 			}
 			continue
 		}
-		if strings.Contains(modelName, m) {
-			return true
-		}
-	}
-	return false
-}
-
-func IsOpenAITextModel(modelName string) bool {
-	modelName = strings.ToLower(modelName)
-	for _, m := range OpenAITextModels {
 		if strings.Contains(modelName, m) {
 			return true
 		}

@@ -9,6 +9,13 @@ func GetEndpointTypesByChannelType(channelType int, modelName string) []constant
 
 // GetEndpointTypesByChannelTypeWithPreference 获取渠道端点类型，并可根据首选端点类型调整优先级
 func GetEndpointTypesByChannelTypeWithPreference(channelType int, modelName string, preferredEndpointType string) []constant.EndpointType {
+	// The DeepSeek Search and Fetch routing names serve only their endpoint.
+	switch modelName {
+	case constant.DeepSeekSearchModel:
+		return []constant.EndpointType{constant.EndpointTypeDeepSeekToolsSearch}
+	case constant.DeepSeekFetchModel:
+		return []constant.EndpointType{constant.EndpointTypeDeepSeekToolsFetch}
+	}
 	var endpointTypes []constant.EndpointType
 	switch channelType {
 	case constant.ChannelTypeJina:
