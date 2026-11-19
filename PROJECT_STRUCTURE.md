@@ -3148,6 +3148,7 @@ newapi_2_-edu/
 ├── exec.log
 ├── go.mod
 ├── go.sum
+├── k8s-manifest-generator.html
 ├── main-backend.go
 ├── main.go
 ├── makefile
