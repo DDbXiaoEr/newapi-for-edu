@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>K8s 部署清单生成器 · New API</title>
+<style>
+  :root {
+    --bg: #0a0f1a;
+    --bg-deep: #070b12;
+    --panel: #101725;
+    --panel-2: #0d1420;
+    --line: #1e2a3f;
+    --line-soft: #172234;
+    --txt: #dce6f5;
+    --muted: #8ca3c7;
+    --dim: #5c7295;
+    --acc: #4c8dff;
+    --acc-2: #22d3ee;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+    --r: 10px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scrollbar-color: #2b3d5c var(--bg-deep); }
+  body {
+    background:
+      radial-gradient(1100px 500px at 85% -10%, rgba(76,141,255,.09), transparent 60%),
+      radial-gradient(900px 420px at -10% 0%, rgba(34,211,238,.06), transparent 55%),
+      var(--bg);
+    color: var(--txt);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+  ::selection { background: rgba(76,141,255,.35); }
+
+  /* ---------- header ---------- */
+  header {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 22px;
+    background: rgba(10,15,26,.86);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .logo {
+    width: 38px; height: 38px; border-radius: 9px; flex: none;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(76,141,255,.22), rgba(34,211,238,.12));
+    border: 1px solid rgba(76,141,255,.4);
+    color: var(--acc);
+  }
+  .logo svg { width: 21px; height: 21px; }
+  .title-block { flex: 1; min-width: 0; }
+  h1 { font-size: 16px; font-weight: 650; letter-spacing: .2px; }
+  .subtitle { font-size: 12px; color: var(--muted); }
+  .subtitle .stat { color: var(--acc-2); font-family: var(--mono); }
+  .head-actions { display: flex; gap: 10px; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 15px; border-radius: var(--r);
+    font: inherit; font-size: 13px; font-weight: 550;
+    cursor: pointer; border: 1px solid var(--line);
+    background: var(--panel); color: var(--txt);
+    transition: background-color .18s, border-color .18s, color .18s, box-shadow .18s;
+    white-space: nowrap;
+  }
+  .btn svg { width: 15px; height: 15px; }
+  .btn:hover { background: #16233a; border-color: #2d4166; }
+  .btn.primary {
+    background: linear-gradient(135deg, #3b7cf0, #2f5fd0);
+    border-color: #4d8bef; color: #fff;
+  }
+  .btn.primary:hover { background: linear-gradient(135deg, #4d8bef, #3b6ede); box-shadow: 0 0 0 3px rgba(76,141,255,.18); }
+  .btn.ghost { background: transparent; }
+  .btn.ghost:hover { background: var(--panel); }
+  .btn.small { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+  .btn:focus-visible, .tab:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--acc); outline-offset: 2px;
+  }
+
+  /* ---------- layout ---------- */
+  .wrap {
+    display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    gap: 20px; padding: 20px 22px 60px;
+    max-width: 1680px; margin: 0 auto;
+  }
+  @media (max-width: 1080px) { .wrap { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; overflow: hidden;
+  }
+  .panel-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 13px 18px; border-bottom: 1px solid var(--line-soft);
+  }
+  .panel-head .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .panel-head h2 { font-size: 13px; font-weight: 620; letter-spacing: .4px; }
+  .panel-head .hint { margin-left: auto; font-size: 12px; color: var(--dim); }
+
+  /* ---------- basics form ---------- */
+  .basics-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 12px 14px; padding: 16px 18px 18px;
+  }
+  .fld label { display: flex; gap: 5px; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .fld label b { color: var(--acc-2); font-weight: 550; }
+  .fld label .req { color: var(--danger); }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; padding: 8px 11px;
+    background: var(--bg-deep); border: 1px solid var(--line);
+    border-radius: 8px; color: var(--txt); font: inherit; font-size: 13px;
+    transition: border-color .18s, background-color .18s;
+  }
+  input::placeholder, textarea::placeholder { color: #46587a; }
+  input:hover, select:hover, textarea:hover { border-color: #2d4166; }
+  input.mono { font-family: var(--mono); font-size: 12.5px; }
+  textarea { resize: vertical; min-height: 58px; }
+  select { cursor: pointer; }
+  .fld-wide { grid-column: 1 / -1; }
+
+  /* toggles */
+  .toggles { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 4px 18px 16px; }
+  .tgl { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+  .tgl:hover { color: var(--txt); }
+  .tgl input { accent-color: var(--acc); width: 15px; height: 15px; cursor: pointer; }
+
+  /* ---------- env var groups ---------- */
+  .searchbar {
+    position: sticky; top: 63px; z-index: 40;
+    display: flex; gap: 10px; align-items: center;
+    padding: 12px 18px;
+    background: rgba(16,23,37,.94); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .searchbox { position: relative; flex: 1; }
+  .searchbox svg {
+    position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+    width: 14px; height: 14px; color: var(--dim); pointer-events: none;
+  }
+  .searchbox input { padding-left: 33px; }
+  .only-filled { flex: none; }
+
+  details.group { border-bottom: 1px solid var(--line-soft); }
+  details.group:last-child { border-bottom: none; }
+  details.group[open] .chev { transform: rotate(180deg); }
+  .group > summary {
+    list-style: none; cursor: pointer;
+    display: flex; align-items: center; gap: 11px;
+    padding: 12px 18px; user-select: none;
+    transition: background-color .15s;
+  }
+  .group > summary::-webkit-details-marker { display: none; }
+  .group > summary:hover { background: rgba(76,141,255,.06); }
+  .g-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+  .g-title { font-weight: 600; font-size: 13.5px; }
+  .g-count {
+    font-family: var(--mono); font-size: 11px; color: var(--dim);
+    padding: 1px 8px; border: 1px solid var(--line); border-radius: 20px;
+  }
+  .g-count.on { color: var(--ok); border-color: rgba(52,211,153,.35); }
+  .g-note { font-size: 11.5px; color: var(--dim); margin-left: auto; padding-right: 4px; }
+  .chev { width: 15px; height: 15px; color: var(--dim); flex: none; transition: transform .2s; }
+
+  .var-row {
+    display: grid; grid-template-columns: 238px minmax(0, 1fr); gap: 4px 16px;
+    padding: 9px 18px 10px 18px;
+    border-top: 1px solid rgba(23,34,52,.6);
+  }
+  .var-row:hover { background: rgba(13,20,32,.6); }
+  .var-row.hidden { display: none; }
+  @media (max-width: 640px) { .var-row { grid-template-columns: 1fr; } }
+  .var-name { font-family: var(--mono); font-size: 12.5px; color: var(--acc-2); word-break: break-all; padding-top: 8px; }
+  .var-name .req { color: var(--danger); }
+  .var-name .lock { display: inline-block; vertical-align: -2px; margin-left: 5px; color: var(--warn); }
+  .var-name .lock svg { width: 12px; height: 12px; }
+  .var-desc { font-size: 12px; color: var(--muted); grid-column: 1; }
+  .var-ctl { grid-column: 2; grid-row: 1 / 3; }
+  @media (max-width: 640px) { .var-ctl { grid-column: 1; grid-row: auto; } }
+
+  /* ---------- preview ---------- */
+  .preview { position: sticky; top: 77px; align-self: start; display: flex; flex-direction: column; max-height: calc(100vh - 97px); }
+  @media (max-width: 1080px) { .preview { position: static; max-height: none; } }
+  .tabs {
+    display: flex; gap: 4px; overflow-x: auto; padding: 10px 12px 0;
+    border-bottom: 1px solid var(--line-soft);
+    scrollbar-width: thin;
+  }
+  .tab {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 13px; cursor: pointer; white-space: nowrap;
+    font-family: var(--mono); font-size: 12px; color: var(--muted);
+    background: transparent; border: 1px solid transparent; border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    transition: color .15s, background-color .15s;
+  }
+  .tab:hover { color: var(--txt); background: rgba(76,141,255,.07); }
+  .tab.active {
+    color: var(--acc-2); background: var(--bg-deep);
+    border-color: var(--line-soft);
+    border-top: 2px solid var(--acc);
+  }
+  .tab .fdl { width: 12px; height: 12px; opacity: .8; }
+  .tab .fnum { font-size: 10px; color: var(--dim); border: 1px solid var(--line); padding: 0 5px; border-radius: 8px; }
+
+  .codebar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 14px; border-bottom: 1px solid var(--line-soft);
+    background: var(--bg-deep);
+  }
+  .codebar .fname { font-family: var(--mono); font-size: 12px; color: var(--acc-2); flex: 1; }
+  pre.code {
+    flex: 1; overflow: auto; margin: 0; padding: 16px 18px 24px;
+    background: var(--bg-deep);
+    font-family: var(--mono); font-size: 12.2px; line-height: 1.62;
+    color: #b7c7e2; tab-size: 2;
+    min-height: 260px;
+  }
+  .tk-k { color: #7dd3fc; }
+  .tk-s { color: #86efac; }
+  .tk-n { color: #fca5a5; }
+  .tk-b { color: #f0abfc; }
+  .tk-c { color: #54719c; font-style: italic; }
+
+  .warn-banner {
+    display: none; gap: 9px; align-items: flex-start;
+    margin: 14px 16px 4px; padding: 11px 14px;
+    background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.3);
+    border-radius: 9px; font-size: 12.5px; color: #fde68a;
+  }
+  .warn-banner.show { display: flex; }
+  .warn-banner svg { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+
+  footer {
+    max-width: 1680px; margin: 0 auto; padding: 0 22px 40px;
+    font-size: 12px; color: var(--dim);
+  }
+
+  /* toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 16px);
+    display: flex; align-items: center; gap: 8px;
+    background: #14213a; border: 1px solid rgba(76,141,255,.45);
+    color: var(--txt); font-size: 13px;
+    padding: 10px 18px; border-radius: 10px;
+    opacity: 0; pointer-events: none; z-index: 99;
+    transition: opacity .2s, transform .2s;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast svg { width: 15px; height: 15px; color: var(--ok); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+  </div>
+  <div class="title-block">
+    <h1>K8s 部署清单生成器</h1>
+    <div class="subtitle">共 <span class="stat" id="statTotal">–</span> 个环境变量 · 已填 <span class="stat" id="statFilled">0</span> · 环境变量直接注入 Pod，不挂载 .env</div>
+  </div>
+  <div class="head-actions">
+    <button class="btn ghost" id="btnReset" title="清空所有已填写内容">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      重置
+    </button>
+    <button class="btn primary" id="btnZip">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      打包下载 ZIP
+    </button>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- ============ 左侧：配置表单 ============ -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="dot" style="background:var(--acc)"></span>
+      <h2>部署配置</h2>
+      <span class="hint">镜像与资源参数</span>
+    </div>
+    <div class="basics-grid" id="basicsGrid"><!-- JS 渲染 --></div>
+    <div class="toggles" id="basicsToggles"><!-- JS 渲染 --></div>
+    <div class="basics-grid" id="optionalGrid" style="display:none; padding-top:0; border-top:1px dashed var(--line-soft);"><!-- 可选对象参数 --></div>
+
+    <div class="panel-head" style="border-top:1px solid var(--line-soft);">
+      <span class="dot" style="background:var(--acc-2)"></span>
+      <h2>环境变量</h2>
+      <span class="hint">留空的变量不会写入清单</span>
+    </div>
+    <div class="searchbar">
+      <div class="searchbox">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="searchInput" placeholder="搜索变量名或说明，如 SESSION / 超时 / 限流" aria-label="搜索环境变量">
+      </div>
+      <label class="tgl only-filled"><input type="checkbox" id="onlyFilled">只看已填写</label>
+    </div>
+    <div id="groups"><!-- JS 渲染 --></div>
+  </div>
+
+  <!-- ============ 右侧：清单预览 ============ -->
+  <div class="panel preview">
+    <div class="panel-head">
+      <span class="dot" style="background:var(--ok)"></span>
+      <h2>清单预览</h2>
+      <span class="hint" id="fileCount"></span>
+    </div>
+    <div class="warn-banner" id="reqWarn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span>SQL_DSN 与 LOG_SQL_DSN 为默认必需变量，程序启动时会检测；缺失将拒绝启动。如需放开限制可填写 <code style="font-family:var(--mono)">REQUIRED_ENV_VARS=""</code>。</span>
+    </div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="codebar">
+      <span class="fname" id="curFile"></span>
+      <button class="btn small" id="btnCopy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        复制
+      </button>
+      <button class="btn small" id="btnDl">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        下载
+      </button>
+    </div>
+    <pre class="code" id="codeOut" aria-label="YAML 预览"></pre>
+  </div>
+</div>
+
+<footer>
+  生成的环境变量以 <b>env</b> 方式直接注入 Pod（敏感变量可选 Secret 引用），配置项与程序启动检测逻辑一一对应 · 纯前端页面，数据不出浏览器。
+</footer>
+
+<div id="toast" role="status">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toastMsg">已复制</span>
+</div>
+
+<script>
+'use strict';
+
+/* ================================================================
+ *  环境变量注册表 —— 与程序启动检测逻辑对应
+ *  type: text | num | bool(select true/false) | sel | secret | area
+ *  def:  程序内置默认值（占位提示用）；留空则表示程序不设默认/必填
+ *  SENSITIVE: 勾选「敏感变量入 Secret」后写入 Secret 并以 secretKeyRef 引用
+ * ================================================================ */
+const SENSITIVE = new Set([
+  'SQL_DSN', 'LOG_SQL_DSN', 'REDIS_CONN_STRING', 'SESSION_SECRET',
+  'CRYPTO_SECRET', 'VAULT_TOKEN', 'PYROSCOPE_BASIC_AUTH_PASSWORD',
+]);
+
+const GROUPS = [
+  { id: 'req',  title: '必需变量', color: '#f87171', note: '启动时强制检测', vars: [
+    ['SQL_DSN',            'secret', '', '主数据库连接串（MySQL / PostgreSQL），示例：user:pass@tcp(host:3306)/dbname', true],
+    ['LOG_SQL_DSN',        'secret', '', '日志数据库连接串；程序要求必填，运行时空值时日志回退主库', true],
+    ['REQUIRED_ENV_VARS',  'text',   'SQL_DSN LOG_SQL_DSN', '自定义必需变量清单（逗号/空格分隔）；设为空串可禁用启动检测', false],
+  ]},
+  { id: 'db',   title: '数据库连接池', color: '#4c8dff', note: '', vars: [
+    ['SQL_MAX_OPEN_CONNS',            'num', '1000', '最大打开连接数'],
+    ['SQL_MAX_IDLE_CONNS',            'num', '100',  '最大空闲连接数'],
+    ['SQL_MAX_LIFETIME',              'num', '60',   '连接最长存活时间（秒）'],
+    ['SQL_SLOW_THRESHOLD_MS',         'num', '200',  '慢查询阈值（毫秒），超过记慢日志'],
+    ['LOG_SQL_CLICKHOUSE_TTL_DAYS',   'num', '0',    'ClickHouse 日志表 TTL（天），0 表示不启用'],
+    ['LOG_SQL_CLICKHOUSE_TABLE',      'text', '',    'ClickHouse 日志表名'],
+    ['SKIP_64BIT_QUOTA_SCHEMA_CHECK', 'bool','false','跳过 64 位额度字段 Schema 检查'],
+  ]},
+  { id: 'redis', title: 'Redis', color: '#f87171', note: '', vars: [
+    ['REDIS_CONN_STRING', 'secret', '', 'Redis 连接串（redis://…），多节点部署建议启用'],
+    ['REDIS_POOL_SIZE',   'num',    '10', 'Redis 连接池大小'],
+  ]},
+  { id: 'sec',  title: '安全与会话', color: '#fbbf24', note: '', vars: [
+    ['SESSION_SECRET',                    'secret','random_string', '会话签名密钥，必须为随机长字符串（设为默认值将拒绝启动）'],
+    ['CRYPTO_SECRET',                     'secret','', '数据加密密钥，留空时回退 SESSION_SECRET'],
+    ['SESSION_COOKIE_SECURE',             'text',  '', '会话 Cookie Secure 策略'],
+    ['SESSION_COOKIE_TRUSTED_URL',        'text',  '', '受信任的外部访问 URL（影响 Cookie 安全判定）'],
+    ['PASSWORD_LOGIN_ENCRYPTION_ENABLED', 'bool',  'false', '前端密码加密传输开关'],
+    ['ACCOUNT_PASSWORD_HASH_ALGORITHM',   'sel',   'argon2id', '账户口令哈希算法', false, ['', 'argon2id', 'bcrypt']],
+    ['TLS_INSECURE_SKIP_VERIFY',          'bool',  'false', '跳过上游 TLS 证书校验（不安全，仅测试用）'],
+    ['USER_SESSION_ACTIVE_LIMIT',         'num',   '50', '单用户活跃会话数上限'],
+    ['USER_SESSION_ISSUANCE_LIMIT',       'num',   '100', '单用户会话签发频率上限'],
+    ['USER_SESSION_ISSUANCE_WINDOW_SECONDS','num', '86400', '会话签发频率窗口（秒）'],
+    ['USER_SESSION_REVOKED_RETENTION_DAYS','num',  '7', '已吊销会话记录保留天数'],
+    ['USER_SESSION_HOURLY_ALERT_THRESHOLD','num',  '5000','单用户每小时会话签发告警阈值'],
+  ]},
+  { id: 'node', title: '节点与运行模式', color: '#34d399', note: '', vars: [
+    ['NODE_TYPE',           'sel', 'master', '节点类型；slave 时不执行迁移与定时任务', false, ['', 'master', 'slave']],
+    ['NODE_NAME',           'text','', '节点显示名称，留空自动生成'],
+    ['VERSION',             'text','', '覆盖版本号显示'],
+    ['DEBUG',               'bool','false', '调试模式（输出更详细日志）'],
+    ['MEMORY_CACHE_ENABLED','bool','false', '内存缓存；启用 Redis 后自动开启'],
+    ['GIN_MODE',            'sel', 'release', 'Gin 运行模式', false, ['', 'release', 'debug']],
+    ['FRONTEND_BASE_URL',   'text','', '前端独立部署时的基础地址'],
+    ['TRUSTED_PROXIES',     'text','', '受信任的反向代理网段（影响真实 IP 获取）'],
+  ]},
+  { id: 'sync', title: '同步与批处理', color: '#22d3ee', note: '', vars: [
+    ['SYNC_FREQUENCY',          'num', '60',  '配置/缓存同步频率（秒）'],
+    ['BATCH_UPDATE_ENABLED',    'bool','false','批量合并更新（高并发写库优化）'],
+    ['BATCH_UPDATE_INTERVAL',   'num', '5',   '批量更新间隔（秒）'],
+    ['POLLING_INTERVAL',        'num', '',    '异步任务轮询间隔（秒）'],
+    ['SHUTDOWN_TIMEOUT_SECONDS','num', '120', '优雅停机最长等待（秒）'],
+  ]},
+  { id: 'rl', title: '速率限制', color: '#a78bfa', note: '次 / 窗口秒', vars: [
+    ['GLOBAL_API_RATE_LIMIT_ENABLE',    'bool','true', '启用全局 API 速率限制'],
+    ['GLOBAL_API_RATE_LIMIT',           'num', '360', '全局 API 限流阈值（次）'],
+    ['GLOBAL_API_RATE_LIMIT_DURATION',  'num', '180', '全局 API 限流窗口（秒）'],
+    ['GLOBAL_WEB_RATE_LIMIT_ENABLE',    'bool','true', '启用 Web 端速率限制'],
+    ['GLOBAL_WEB_RATE_LIMIT',           'num', '120', 'Web 端限流阈值（次）'],
+    ['GLOBAL_WEB_RATE_LIMIT_DURATION',  'num', '180', 'Web 端限流窗口（秒）'],
+    ['GLOBAL_STATIC_RATE_LIMIT_ENABLE', 'bool','false','启用静态资源限流'],
+    ['GLOBAL_STATIC_RATE_LIMIT',        'num', '1000','静态资源限流阈值（次）'],
+    ['GLOBAL_STATIC_RATE_LIMIT_DURATION','num','180', '静态资源限流窗口（秒）'],
+    ['CRITICAL_RATE_LIMIT_ENABLE',      'bool','true', '启用敏感操作限流（登录/注册等）'],
+    ['CRITICAL_RATE_LIMIT',             'num', '20',  '敏感操作限流阈值（次）'],
+    ['CRITICAL_RATE_LIMIT_DURATION',    'num', '1200','敏感操作限流窗口（秒）'],
+    ['SEARCH_RATE_LIMIT_ENABLE',        'bool','true', '启用搜索限流'],
+    ['SEARCH_RATE_LIMIT',               'num', '10',  '搜索限流阈值（次）'],
+    ['SEARCH_RATE_LIMIT_DURATION',      'num', '60',  '搜索限流窗口（秒）'],
+  ]},
+  { id: 'relay', title: '中继与 HTTP 客户端', color: '#fb923c', note: '', vars: [
+    ['RELAY_TIMEOUT',                'num', '0',    '中继请求总超时（秒），0 不限制'],
+    ['RELAY_IDLE_CONN_TIMEOUT',      'num', '90',   '上游空闲连接超时（秒）'],
+    ['RELAY_HTTP2_PING_IDLE_TIMEOUT','num', '0',    'HTTP/2 空闲触发 Ping 时间（秒），0 禁用'],
+    ['RELAY_HTTP2_PING_TIMEOUT',     'num', '15',   'HTTP/2 Ping 超时（秒）'],
+    ['RELAY_RESPONSE_HEADER_TIMEOUT','num', '1800', '上游响应头超时（秒）'],
+    ['RELAY_MAX_IDLE_CONNS',         'num', '500',  '全局最大空闲连接数'],
+    ['RELAY_MAX_IDLE_CONNS_PER_HOST','num', '100',  '单主机最大空闲连接数'],
+    ['STREAMING_TIMEOUT',            'num', '300',  '流式响应空闲超时（秒）'],
+    ['STREAM_SCANNER_MAX_BUFFER_MB', 'num', '128',  '流式扫描器缓冲上限（MB）'],
+    ['MAX_REQUEST_BODY_MB',          'num', '128',  '请求体上限（MB，解压后）'],
+    ['ANONYMOUS_REQUEST_BODY_LIMIT_KB','num','512', '匿名请求体上限（KB）'],
+    ['MAX_FILE_DOWNLOAD_MB',         'num', '64',   '文件下载上限（MB）'],
+    ['FORCE_STREAM_OPTION',          'bool','true', '强制注入 stream_options 统计 usage'],
+    ['GET_MEDIA_TOKEN',              'bool','true', '流式请求估算媒体 token'],
+    ['GET_MEDIA_TOKEN_NOT_STREAM',   'bool','false','非流式请求估算媒体 token'],
+    ['CountToken',                   'bool','true', '计费前 token 计数'],
+    ['GENERATE_DEFAULT_TOKEN',       'bool','false','初始化时生成默认令牌'],
+    ['AZURE_DEFAULT_API_VERSION',    'text','2025-04-01-preview', 'Azure 默认 API 版本'],
+    ['GEMINI_SAFETY_SETTING',        'text','BLOCK_NONE', 'Gemini 安全等级'],
+    ['COHERE_SAFETY_SETTING',        'text','NONE', 'Cohere 安全等级'],
+  ]},
+  { id: 'task', title: '渠道与任务轮询', color: '#f472b6', note: '', vars: [
+    ['CHANNEL_UPDATE_FREQUENCY',                    'num','0',  '自动更新渠道间隔（分钟），0 禁用'],
+    ['CHANNEL_TEST_FREQUENCY',                      'num','',   '定时测试渠道间隔（分钟）'],
+    ['CHANNEL_TEST_ENABLED',                        'bool','',  '显式覆盖渠道测试开关'],
+    ['CHANNEL_UPSTREAM_MODEL_UPDATE_TASK_ENABLED',  'bool','true','上游模型列表更新任务开关'],
+    ['UPDATE_TASK',                                 'bool','true', '异步任务进度更新'],
+    ['TASK_PLUGIN_ENABLED',                         'bool','true', 'JS 任务插件开关'],
+    ['TASK_QUERY_LIMIT',                            'num','1000','单次轮询任务最大查询数'],
+    ['TASK_TIMEOUT_MINUTES',                        'num','4320','异步任务超时（分钟），超时退款'],
+    ['TASK_POLL_MAX_FAILURES',                      'num','20',  '连续轮询失败上限（后失败退款）'],
+    ['TASK_PLUGIN_PROTOCOL_TIMEOUT_SECONDS',        'num','600', '任务协议观察连接超时（秒）'],
+    ['TASK_PLUGIN_PROTOCOL_TICK_MILLISECONDS',      'num','2000','任务协议 tick 间隔（毫秒）'],
+    ['TASK_PLUGIN_PROTOCOL_TICK_JITTER_MILLISECONDS','num','500','tick 抖动（毫秒）'],
+    ['TASK_PLUGIN_PROTOCOL_HEARTBEAT_SECONDS',      'num','15',  '协议心跳间隔（秒）'],
+    ['TASK_PRICE_PATCH',                            'area','',   '任务价格补丁，逗号分隔', '一行一个模型补丁'],
+    ['SYNC_UPSTREAM_BASE',                          'text','https://basellm.github.io/llm-metadata','上游模型元数据同步源'],
+    ['SYNC_HTTP_TIMEOUT_SECONDS',                   'num','10',  '元数据同步 HTTP 超时（秒）'],
+    ['SYNC_HTTP_RETRY',                             'num','3',   '元数据同步重试次数'],
+    ['SYNC_HTTP_MAX_MB',                            'num','10',  '元数据同步响应上限（MB）'],
+    ['TRUSTED_REDIRECT_DOMAINS',                    'area','',   '受信任跳转域名，逗号分隔'],
+  ]},
+  { id: 'log', title: '日志', color: '#94a3b8', note: '', vars: [
+    ['ERROR_LOG_ENABLED', 'bool','false', '记录错误日志'],
+    ['SYSLOG_ENABLED',    'bool','false', '输出到 syslog'],
+    ['SYSLOG_NETWORK',    'text','', 'syslog 网络类型（udp / tcp）'],
+    ['SYSLOG_ADDR',       'text','', 'syslog 地址（host:port）'],
+    ['SYSLOG_TAG',        'text','newapi', 'syslog 标签'],
+  ]},
+  { id: 'mon', title: '监控与性能分析', color: '#fde047', note: '', vars: [
+    ['ENABLE_PPROF',                     'bool','false','开启 pprof（容器内 :8005）'],
+    ['PYROSCOPE_URL',                    'text','', 'Pyroscopes 服务器地址，留空禁用'],
+    ['PYROSCOPE_APP_NAME',               'text','new-api','Pyroscope 应用名'],
+    ['PYROSCOPE_BASIC_AUTH_USER',        'text','', 'Pyroscope Basic 认证用户'],
+    ['PYROSCOPE_BASIC_AUTH_PASSWORD',    'secret','','Pyroscope Basic 认证密码'],
+    ['PYROSCOPE_MUTEX_RATE',             'num','5', 'Mutex 采样率'],
+    ['PYROSCOPE_BLOCK_RATE',             'num','5', 'Block 采样率'],
+  ]},
+  { id: 'ana', title: '统计分析', color: '#5eead4', note: '', vars: [
+    ['UMAMI_WEBSITE_ID',   'text','', 'Umami 站点 ID（注入前端）'],
+    ['UMAMI_SCRIPT_URL',   'text','https://analytics.umami.is/script.js','Umami 脚本地址'],
+    ['GOOGLE_ANALYTICS_ID','text','', 'Google Analytics ID（GA4）'],
+  ]},
+  { id: 'vault', title: 'Vault（可选）', color: '#c084fc', note: '环境变量注入源', vars: [
+    ['VAULT_ENABLED',     'bool','false', '启用后从 Vault 读取并覆盖环境变量'],
+    ['VAULT_ADDR',        'text','http://127.0.0.1:8200', 'Vault 地址'],
+    ['VAULT_TOKEN',       'secret','','Vault Token'],
+    ['VAULT_SECRET_PATH', 'text','secret/data/newapi_edu', 'KV v2 secret 路径'],
+    ['VAULT_NAMESPACE',   'text','', 'Vault Namespace'],
+    ['VAULT_SKIP_VERIFY', 'bool','false', '跳过 Vault TLS 校验'],
+  ]},
+  { id: 'quota', title: '订阅与缓存', color: '#38bdf8', note: '', vars: [
+    ['SUBSCRIPTION_PLAN_CACHE_TTL',      'num','300',  '订阅计划缓存 TTL（秒）'],
+    ['SUBSCRIPTION_PLAN_CACHE_CAP',      'num','5000', '订阅计划缓存容量'],
+    ['SUBSCRIPTION_PLAN_INFO_CACHE_TTL', 'num','120',  '订阅计划信息缓存 TTL（秒）'],
+    ['SUBSCRIPTION_PLAN_INFO_CACHE_CAP', 'num','10000','订阅计划信息缓存容量'],
+  ]},
+  { id: 'misc', title: 'OAuth 与其他', color: '#64748b', note: '', vars: [
+    ['LINUX_DO_TOKEN_ENDPOINT', 'text','', 'LinuxDO OAuth Token 端点覆盖'],
+    ['LINUX_DO_USER_ENDPOINT',  'text','', 'LinuxDO OAuth 用户信息端点覆盖'],
+  ]},
+];
+
+/* ============ 基础部署配置 ============ */
+const BASICS = [
+  ['ns',        'Namespace',                    'text', 'newapi'],
+  ['app',       '应用名',                        'text', 'newapi'],
+  ['image',     '镜像名（含 Tag）',              'text', '', 'registry.example.com/newapi:latest'],
+  ['pullPolicy','imagePullPolicy',              'sel',  'IfNotPresent', ['', 'Always', 'IfNotPresent', 'Never']],
+  ['pullSecrets','imagePullSecrets（逗号分隔）',  'text', ''],
+  ['replicas',  '副本数',                        'num',  '1'],
+  ['port',      '容器端口（PORT）',              'num',  '3000'],
+  ['svcPort',   'Service 端口',                 'num',  '3000'],
+  ['tz',        '时区 TZ（可选）',               'text', '', 'Asia/Shanghai'],
+  ['reqCpu',    'requests CPU',                 'text', '200m'],
+  ['reqMem',    'requests 内存',                'text', '512Mi'],
+  ['limCpu',    'limits CPU',                   'text', '1'],
+  ['limMem',    'limits 内存',                  'text', '2Gi'],
+];
+const TOGGLES = [
+  ['probes',    '健康探针（/api/status）', true],
+  ['logVol',    '日志目录挂载 emptyDir（--log-dir=/data/logs）', true],
+  ['secretMode','敏感变量放入 Secret（secretKeyRef 引用）', false],
+  ['nsObj',     '生成独立 Namespace 对象', false],
+  ['ing',       '生成 Ingress', false],
+  ['hpa',       '生成 HPA', false],
+];
+const OPTIONAL = [
+  ['ingClass',  'Ingress Class',       'text', 'nginx'],
+  ['ingHost',   'Ingress 域名',        'text', '', 'api.example.com'],
+  ['tls',       '启用 HTTPS（TLS）',    'bool', false],
+  ['tlsSecret', 'TLS Secret 名称',     'text', 'newapi-tls'],
+  ['hpaMin',    'HPA 最小副本',         'num',  '2'],
+  ['hpaMax',    'HPA 最大副本',         'num',  '5'],
+  ['hpaCpu',    'HPA CPU 目标利用率 %', 'num',  '70'],
+];
+
+/* ================= 状态 ================= */
+const S = { basics: {}, toggles: {}, optional: {}, env: {} };
+BASICS.forEach(([k, , , d]) => S.basics[k] = d);
+TOGGLES.forEach(([k, , d]) => S.toggles[k] = d);
+OPTIONAL.forEach(([k, , , d]) => S.optional[k] = d);
+const STORE_KEY = 'k8s-gen-newapi-v1';
+
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {}
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    Object.assign(S.basics, data.basics || {});
+    Object.assign(S.toggles, data.toggles || {});
+    Object.assign(S.optional, data.optional || {});
+    Object.assign(S.env, data.env || {});
+  } catch (e) {}
+}
+
+/* ================= 表单渲染 ================= */
+function fieldHTML(id, label, type, val, opts, ph) {
+  let ctl;
+  if (type === 'sel') {
+    ctl = `<select data-b="${id}" aria-label="${escAttr(label)}">` + opts.map(o =>
+      `<option value="${escAttr(o)}"${o === val ? ' selected' : ''}>${o === '' ? '未设置' : o}</option>`).join('') + `</select>`;
+  } else if (type === 'bool') {
+    ctl = `<select data-b="${id}" aria-label="${escAttr(label)}">` + ['', 'true', 'false'].map(o =>
+      `<option value="${o}"${o === String(val) ? ' selected' : ''}>${o === '' ? '未设置' : o}</option>`).join('') + `</select>`;
+  } else if (type === 'num') {
+    ctl = `<input type="number" data-b="${id}" aria-label="${escAttr(label)}" value="${escAttr(val)}"${ph ? ` placeholder="${escAttr(ph)}"` : ''}>`;
+  } else {
+    ctl = `<input type="text" class="mono" data-b="${id}" aria-label="${escAttr(label)}" value="${escAttr(val)}"${ph ? ` placeholder="${escAttr(ph)}"` : ''}>`;
+  }
+  return `<div class="fld"><label>${label}</label>${ctl}</div>`;
+}
+
+function renderBasics() {
+  document.getElementById('basicsGrid').innerHTML =
+    BASICS.map(([k, label, type, def, opts, ph]) => fieldHTML(k, label, type, S.basics[k], opts, ph || opts || def)).join('');
+  document.getElementById('basicsToggles').innerHTML =
+    TOGGLES.map(([k, label]) =>
+      `<label class="tgl"><input type="checkbox" data-t="${k}"${S.toggles[k] ? ' checked' : ''}>${label}</label>`).join('');
+  renderOptional();
+}
+function renderOptional() {
+  const on = S.toggles.ing || S.toggles.hpa || S.toggles.nsObj;
+  const grid = document.getElementById('optionalGrid');
+  grid.style.display = on ? '' : 'none';
+  const items = [];
+  if (S.toggles.ing) items.push(...OPTIONAL.filter(([k]) => ['ingClass', 'ingHost', 'tls', 'tlsSecret'].includes(k)));
+  if (S.toggles.hpa) items.push(...OPTIONAL.filter(([k]) => ['hpaMin', 'hpaMax', 'hpaCpu'].includes(k)));
+  grid.innerHTML = items.map(([k, label, type, def, opts, ph]) =>
+    fieldHTML(k, label, type, S.optional[k] !== undefined ? S.optional[k] : def, opts, ph || def)).join('');
+  grid.querySelectorAll('[data-b]').forEach(el =>
+    el.addEventListener('input', () => { S.optional[el.dataset.b] = el.value; saveState(); update(); }));
+  grid.querySelectorAll('select[data-b]').forEach(el =>
+    el.addEventListener('change', () => { S.optional[el.dataset.b] = el.value; saveState(); update(); }));
+}
+
+function renderGroups() {
+  document.getElementById('groups').innerHTML = GROUPS.map(g => {
+    const rows = g.vars.map(([name, type, def, desc, req, opts]) => {
+      const val = S.env[name] || '';
+      const sens = SENSITIVE.has(name);
+      let ctl;
+      if (type === 'bool') {
+        ctl = `<select data-v="${escAttr(name)}" aria-label="${escAttr(name)}">` + ['', 'true', 'false'].map(o =>
+          `<option value="${o}"${o === val ? ' selected' : ''}>${o === '' ? '未设置（默认 ' + def + '）' : o}</option>`).join('') + `</select>`;
+      } else if (type === 'sel') {
+        ctl = `<select data-v="${escAttr(name)}" aria-label="${escAttr(name)}">` + opts.map(o =>
+          `<option value="${escAttr(o)}"${o === val ? ' selected' : ''}>${o === '' ? '未设置' : o}</option>`).join('') + `</select>`;
+      } else if (type === 'area') {
+        ctl = `<textarea data-v="${escAttr(name)}" aria-label="${escAttr(name)}" placeholder="${escAttr(def)}（默认，可留空）">${escHtml(val)}</textarea>`;
+      } else {
+        ctl = `<input type="text" class="mono" data-v="${escAttr(name)}" aria-label="${escAttr(name)}" value="${escAttr(val)}" placeholder="${escAttr(def || '')}">`;
+      }
+      return `<div class="var-row" data-name="${escAttr(name)}" data-search="${escAttr((name + ' ' + desc).toLowerCase())}">
+        <div class="var-name">${escHtml(name)}${req ? '<span class="req" title="必需">*</span>' : ''}${sens ? '<span class="lock" title="敏感变量，可入 Secret">' + ICON_LOCK + '</span>' : ''}</div>
+        <div class="var-desc">${escHtml(desc)}</div>
+        <div class="var-ctl">${ctl}</div>
+      </div>`;
+    }).join('');
+    return `<details class="group" data-g="${g.id}" ${g.id === 'req' ? 'open' : ''}>
+      <summary>
+        <span class="g-dot" style="background:${g.color}"></span>
+        <span class="g-title">${g.title}</span>
+        <span class="g-count" data-count="${g.id}">0/${g.vars.length}</span>
+        <span class="g-note">${g.note}</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </summary>
+      ${rows}
+    </details>`;
+  }).join('');
+}
+
+const ICON_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+
+/* ================= 工具函数 ================= */
+function escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function escAttr(s) { return escHtml(s).replace(/"/g, '&quot;'); }
+
+// YAML 标量：统一双引号包裹并转义，避免 DSN 等特殊字符破坏结构
+function yq(v) { return '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
+function ind(n) { return ' '.repeat(n); }
+function filled(name) { const v = S.env[name]; return v !== undefined && String(v).trim() !== ''; }
+function getenv(name) { return String(S.env[name] ?? '').trim(); }
+
+/* ================= 清单生成 ================= */
+function appName() { return (S.basics.app || 'newapi').trim() || 'newapi'; }
+function nsName() { return (S.basics.ns || 'default').trim() || 'default'; }
+function allVars() { return GROUPS.flatMap(g => g.vars.map(([name, type, def, desc, req]) => ({ name, def, req }))); }
+
+function envLines(indent) {
+  const out = [];
+  out.push(`${ind(indent)}- name: PORT`);
+  out.push(`${ind(indent + 2)}value: ${yq(String(S.basics.port || '3000'))}`);
+  const tz = (S.basics.tz || '').trim();
+  if (tz) {
+    out.push(`${ind(indent)}- name: TZ`);
+    out.push(`${ind(indent + 2)}value: ${yq(tz)}`);
+  }
+  const useSecret = !!S.toggles.secretMode;
+  const secretName = appName() + '-secret';
+  for (const g of GROUPS) for (const [name] of g.vars) {
+    if (!filled(name)) continue;
+    const inSecret = useSecret && SENSITIVE.has(name);
+    out.push(`${ind(indent)}- name: ${name}`);
+    if (inSecret) {
+      out.push(`${ind(indent + 2)}valueFrom:`);
+      out.push(`${ind(indent + 4)}secretKeyRef:`);
+      out.push(`${ind(indent + 6)}name: ${secretName}`);
+      out.push(`${ind(indent + 8)}key: ${name}`);
+    } else {
+      out.push(`${ind(indent + 2)}value: ${yq(getenv(name))}`);
+    }
+  }
+  return out;
+}
+
+function genDeployment() {
+  const app = appName(), ns = nsName();
+  const L = [];
+  L.push('apiVersion: apps/v1', 'kind: Deployment',
+    'metadata:',
+    `${ind(2)}name: ${app}`,
+    `${ind(2)}namespace: ${ns}`,
+    `${ind(2)}labels:`,
+    `${ind(4)}app.kubernetes.io/name: ${app}`,
+    'spec:');
+  if (S.toggles.hpa) L.push(`${ind(2)}replicas: ${parseInt(S.basics.replicas) || 1}`, `${ind(2)}# 副本数由 HPA 管理，此处为初始值`);
+  else L.push(`${ind(2)}replicas: ${parseInt(S.basics.replicas) || 1}`);
+  L.push(`${ind(2)}revisionHistoryLimit: 3`,
+    `${ind(2)}strategy:`,
+    `${ind(4)}type: RollingUpdate`,
+    `${ind(4)}rollingUpdate:`,
+    `${ind(6)}maxSurge: 1`,
+    `${ind(6)}maxUnavailable: 0`,
+    `${ind(2)}selector:`,
+    `${ind(4)}matchLabels:`,
+    `${ind(6)}app.kubernetes.io/name: ${app}`,
+    `${ind(2)}template:`,
+    `${ind(4)}metadata:`,
+    `${ind(6)}labels:`,
+    `${ind(8)}app.kubernetes.io/name: ${app}`,
+    `${ind(4)}spec:`);
+  const secrets = (S.basics.pullSecrets || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (secrets.length) {
+    L.push(`${ind(6)}imagePullSecrets:`);
+    secrets.forEach(s => L.push(`${ind(8)}- name: ${s}`));
+  }
+  L.push(`${ind(6)}containers:`,
+    `${ind(8)}- name: ${app}`,
+    `${ind(10)}image: ${yq(S.basics.image || '')}`,
+    `${ind(10)}imagePullPolicy: ${S.basics.pullPolicy || 'IfNotPresent'}`,
+    `${ind(10)}ports:`,
+    `${ind(12)}- name: http`,
+    `${ind(14)}containerPort: ${parseInt(S.basics.port) || 3000}`,
+    `${ind(10)}env:`);
+  L.push(...envLines(12));
+  if (S.toggles.logVol) {
+    L.push(`${ind(10)}args:`,
+      `${ind(12)}- ${yq('--log-dir')}`,
+      `${ind(12)}- ${yq('/data/logs')}`);
+  }
+  if (S.toggles.probes) {
+    L.push(`${ind(10)}readinessProbe:`,
+      `${ind(12)}httpGet:`,
+      `${ind(14)}path: /api/status`,
+      `${ind(14)}port: http`,
+      `${ind(12)}initialDelaySeconds: 10`,
+      `${ind(12)}periodSeconds: 10`,
+      `${ind(12)}timeoutSeconds: 3`,
+      `${ind(10)}livenessProbe:`,
+      `${ind(12)}httpGet:`,
+      `${ind(14)}path: /api/status`,
+      `${ind(14)}port: http`,
+      `${ind(12)}initialDelaySeconds: 30`,
+      `${ind(12)}periodSeconds: 30`,
+      `${ind(12)}timeoutSeconds: 5`,
+      `${ind(12)}failureThreshold: 5`);
+  }
+  L.push(`${ind(10)}resources:`,
+    `${ind(12)}requests:`,
+    `${ind(14)}cpu: ${yq(S.basics.reqCpu || '200m')}`,
+    `${ind(14)}memory: ${yq(S.basics.reqMem || '512Mi')}`,
+    `${ind(12)}limits:`,
+    `${ind(14)}cpu: ${yq(S.basics.limCpu || '1')}`,
+    `${ind(14)}memory: ${yq(S.basics.limMem || '2Gi')}`);
+  if (S.toggles.logVol) {
+    L.push(`${ind(10)}volumeMounts:`,
+      `${ind(12)}- name: logs`,
+      `${ind(14)}mountPath: /data/logs`,
+    `${ind(6)}volumes:`,
+      `${ind(8)}- name: logs`,
+      `${ind(10)}emptyDir: {}`);
+  }
+  return L.join('\n') + '\n';
+}
+
+function genService() {
+  const app = appName(), ns = nsName();
+  return [
+    'apiVersion: v1', 'kind: Service',
+    'metadata:',
+    `${ind(2)}name: ${app}`,
+    `${ind(2)}namespace: ${ns}`,
+    `${ind(2)}labels:`,
+    `${ind(4)}app.kubernetes.io/name: ${app}`,
+    'spec:',
+    `${ind(2)}type: ClusterIP`,
+    `${ind(2)}selector:`,
+    `${ind(4)}app.kubernetes.io/name: ${app}`,
+    `${ind(2)}ports:`,
+    `${ind(4)}- name: http`,
+    `${ind(6)}port: ${parseInt(S.basics.svcPort) || 3000}`,
+    `${ind(6)}targetPort: http`,
+    `${ind(6)}protocol: TCP`,
+  ].join('\n') + '\n';
+}
+
+function genSecret() {
+  const list = allVars().filter(v => SENSITIVE.has(v.name) && filled(v.name));
+  if (!list.length) return null;
+  const L = ['apiVersion: v1', 'kind: Secret', 'metadata:',
+    `${ind(2)}name: ${appName()}-secret`,
+    `${ind(2)}namespace: ${nsName()}`,
+    'type: Opaque', 'stringData:'];
+  list.forEach(v => L.push(`${ind(2)}${v.name}: ${yq(getenv(v.name))}`));
+  return L.join('\n') + '\n';
+}
+
+function genNamespace() {
+  return ['apiVersion: v1', 'kind: Namespace', 'metadata:',
+    `${ind(2)}name: ${nsName()}`].join('\n') + '\n';
+}
+
+function genIngress() {
+  const app = appName(), ns = nsName(), host = (S.optional.ingHost || '').trim();
+  const L = ['apiVersion: networking.k8s.io/v1', 'kind: Ingress', 'metadata:',
+    `${ind(2)}name: ${app}`,
+    `${ind(2)}namespace: ${ns}`,
+    'spec:',
+    `${ind(2)}ingressClassName: ${(S.optional.ingClass || 'nginx').trim()}`];
+  if (S.optional.tls && S.optional.tls !== 'false') {
+    L.push(`${ind(2)}tls:`,
+      `${ind(4)}- hosts:`,
+      `${ind(8)}- ${yq(host || 'api.example.com')}`,
+      `${ind(6)}secretName: ${(S.optional.tlsSecret || app + '-tls').trim()}`);
+  }
+  L.push(`${ind(2)}rules:`,
+    `${ind(4)}- host: ${yq(host || 'api.example.com')}`,
+    `${ind(6)}http:`,
+    `${ind(8)}paths:`,
+    `${ind(10)}- path: /`,
+    `${ind(12)}pathType: Prefix`,
+    `${ind(12)}backend:`,
+    `${ind(14)}service:`,
+    `${ind(16)}name: ${app}`,
+    `${ind(16)}port:`,
+    `${ind(18)}number: ${parseInt(S.basics.svcPort) || 3000}`);
+  return L.join('\n') + '\n';
+}
+
+function genHpa() {
+  const app = appName(), ns = nsName();
+  const min = parseInt(S.optional.hpaMin) || 2, max = parseInt(S.optional.hpaMax) || 5;
+  const cpu = parseInt(S.optional.hpaCpu) || 70;
+  return [
+    'apiVersion: autoscaling/v2', 'kind: HorizontalPodAutoscaler',
+    'metadata:',
+    `${ind(2)}name: ${app}`,
+    `${ind(2)}namespace: ${ns}`,
+    'spec:',
+    `${ind(2)}scaleTargetRef:`,
+    `${ind(4)}apiVersion: apps/v1`,
+    `${ind(4)}kind: Deployment`,
+    `${ind(4)}name: ${app}`,
+    `${ind(2)}minReplicas: ${min}`,
+    `${ind(2)}maxReplicas: ${max}`,
+    `${ind(2)}metrics:`,
+    `${ind(4)}- type: Resource`,
+    `${ind(6)}resource:`,
+    `${ind(8)}name: cpu`,
+    `${ind(8)}target:`,
+    `${ind(10)}type: Utilization`,
+    `${ind(10)}averageUtilization: ${cpu}`,
+  ].join('\n') + '\n';
+}
+
+function genReadme(files) {
+  const ns = nsName();
+  const hasSecret = files.some(f => f.name === '01-secret.yaml');
+  const lines = [
+    '# K8s 部署清单（由生成器导出）',
+    '',
+    '## 应用顺序',
+    '',
+    '```bash',
+    'kubectl apply -f ' + files.map(f => f.name).join(' \\\n  ') + ' -n ' + ns,
+    '```',
+    '',
+    '## 说明',
+    '',
+    '- 所有环境变量以 `env` 方式直接注入 Pod 容器，未使用 .env 文件。',
+    '- 默认必需变量 `SQL_DSN`、`LOG_SQL_DSN` 缺失时程序将拒绝启动；',
+    '  可通过环境变量 `REQUIRED_ENV_VARS` 自定义清单，或设为空串禁用检测。',
+    '- `SESSION_SECRET` 不能设置为默认值 `random_string`，否则拒绝启动。',
+  ];
+  if (hasSecret) lines.push('- 敏感变量已写入 `01-secret.yaml`，Deployment 通过 `secretKeyRef` 引用；请勿将该文件提交到代码仓库。');
+  else lines.push('- 敏感变量以明文写在 Deployment 的 `env` 中，建议生产环境改用 Secret（勾选生成器中的选项）。');
+  if (S.toggles.hpa) lines.push('- 已启用 HPA，Deployment 副本数由 HPA 自动管理。');
+  lines.push('', '- 健康检查路径：`GET /api/status`。');
+  return lines.join('\n') + '\n';
+}
+
+function orderedFiles() {
+  // 统一按固定序号命名
+  const out = [];
+  let i = 0;
+  const push = (suffix, fn) => out.push({ name: String(i++).padStart(2, '0') + '-' + suffix, gen: fn });
+  if (S.toggles.nsObj) push('namespace.yaml', genNamespace);
+  const sec = S.toggles.secretMode ? genSecret() : null;
+  if (sec) push('secret.yaml', () => sec);
+  push('deployment.yaml', genDeployment);
+  push('service.yaml', genService);
+  if (S.toggles.ing) push('ingress.yaml', genIngress);
+  if (S.toggles.hpa) push('hpa.yaml', genHpa);
+  const readme = genReadme(out);
+  out.push({ name: 'README.md', gen: () => readme });
+  return out;
+}
+
+/* ================= YAML 高亮 ================= */
+function highlight(y) {
+  const esc = escHtml(y);
+  return esc.replace(/(#[^\n]*)|("(?:[^"\n\\]|\\.)*")|(^|\n)([ \t]*(?:- )?)([A-Za-z0-9_./-]+):|(^|\s)(true|false|null)(?=\s|$)|(\b\d[\d.]*\b)/g,
+    (m, c, s, pre, indt, k, bpre, b, n) => {
+      if (c) return `<span class="tk-c">${c}</span>`;
+      if (s) return `<span class="tk-s">${s}</span>`;
+      if (k) return `${pre}${indt}<span class="tk-k">${k}</span>:`;
+      if (b) return `${bpre}<span class="tk-b">${b}</span>`;
+      if (n) return `<span class="tk-n">${n}</span>`;
+      return m;
+    });
+}
+
+/* ================= 预览与统计 ================= */
+let curIdx = 0;
+function update() {
+  const files = orderedFiles();
+  curIdx = Math.min(curIdx, files.length - 1);
+  const tabs = document.getElementById('tabs');
+  tabs.innerHTML = files.map((f, i) => {
+    const isMd = f.name.endsWith('.md');
+    return `<button class="tab${i === curIdx ? ' active' : ''}" role="tab" data-i="${i}" aria-selected="${i === curIdx}">
+      <svg class="fdl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      ${f.name.replace('.yaml', '').replace('.md', '')}${isMd ? '' : ''}
+      <span class="fnum">${String(i + 1).padStart(2, '0')}</span>
+    </button>`;
+  }).join('');
+  tabs.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { curIdx = +b.dataset.i; update(); }));
+
+  const cur = files[curIdx];
+  const content = cur.gen();
+  document.getElementById('curFile').textContent = cur.name;
+  document.getElementById('codeOut').innerHTML = cur.name.endsWith('.md')
+    ? escHtml(content).split('\n').map(l =>
+        l.startsWith('#') ? `<span class="tk-k">${l}</span>`
+        : (l.startsWith('- ') || l.startsWith('```')) ? `<span class="tk-s">${l}</span>` : l
+      ).join('\n')
+    : highlight(content);
+  document.getElementById('fileCount').textContent = `${files.length} 个文件`;
+
+  // 统计
+  const total = allVars().length;
+  const filledN = allVars().filter(v => filled(v.name)).length;
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statFilled').textContent = filledN;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const g = GROUPS.find(x => x.id === el.dataset.count);
+    const n = g.vars.filter(([name]) => filled(name)).length;
+    el.textContent = `${n}/${g.vars.length}`;
+    el.classList.toggle('on', n > 0);
+  });
+
+  // 必需项警告
+  const missReq = ['SQL_DSN', 'LOG_SQL_DSN'].filter(n => !filled(n));
+  document.getElementById('reqWarn').classList.toggle('show', missReq.length > 0);
+
+  applyFilter();
+}
+
+/* ================= 搜索过滤 ================= */
+function applyFilter() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const only = document.getElementById('onlyFilled').checked;
+  const filtering = q !== '' || only;
+  document.querySelectorAll('details.group').forEach(g => {
+    let visible = 0, hasFilled = false;
+    g.querySelectorAll('.var-row').forEach(r => {
+      const name = r.dataset.name;
+      const ok = (!q || r.dataset.search.includes(q)) && (!only || filled(name));
+      r.classList.toggle('hidden', !ok);
+      if (ok) { visible++; if (filled(name)) hasFilled = true; }
+    });
+    g.style.display = visible ? '' : 'none';
+    if (filtering) g.open = q ? visible > 0 : hasFilled;
+  });
+}
+
+/* ================= 下载 ================= */
+function download(name, text) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+/* ---- 纯 JS ZIP（store 模式，无外部依赖） ---- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(files) {
+  // files: [{name, data:Uint8Array}]
+  const enc = new TextEncoder();
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  const w16 = v => [v & 0xFF, (v >>> 8) & 0xFF];
+  const w32 = v => [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF];
+
+  for (const f of files) {
+    const nameB = enc.encode(f.name);
+    const crc = crc32(f.data);
+    const size = f.data.length;
+    const local = new Uint8Array([
+      ...w32(0x04034b50), ...w16(20), ...w16(0x0800), ...w16(0), ...w16(0), ...w16(0x21),
+      ...w32(crc), ...w32(size), ...w32(size), ...w16(nameB.length), ...w16(0),
+    ]);
+    chunks.push(local, nameB, f.data);
+    central.push(new Uint8Array([
+      ...w32(0x02014b50), ...w16(20), ...w16(20), ...w16(0x0800), ...w16(0), ...w16(0), ...w16(0x21),
+      ...w32(crc), ...w32(size), ...w32(size), ...w16(nameB.length),
+      ...w16(0), ...w16(0), ...w16(0), ...w16(0), ...w32(0), ...w32(offset),
+    ]), nameB);
+    offset += local.length + nameB.length + size;
+  }
+  let cdSize = 0;
+  central.forEach(c => cdSize += c.length);
+  const eocd = new Uint8Array([
+    ...w32(0x06054b50), ...w16(0), ...w16(0), ...w16(files.length), ...w16(files.length),
+    ...w32(cdSize), ...w32(offset), ...w16(0),
+  ]);
+  const total = offset + cdSize + eocd.length;
+  const out = new Uint8Array(total);
+  let p = 0;
+  for (const c of [...chunks, ...central, eocd]) { out.set(c, p); p += c.length; }
+  return out;
+}
+
+function downloadZip() {
+  const files = orderedFiles().map(f => ({
+    name: appName() + '-k8s/' + f.name,
+    data: new TextEncoder().encode(f.gen()),
+  }));
+  const zip = makeZip(files);
+  const blob = new Blob([zip], { type: 'application/zip' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = appName() + '-k8s-manifests.zip';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast(`已打包 ${files.length} 个文件`);
+}
+
+/* ================= toast ================= */
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ================= 事件绑定 ================= */
+function bindEvents() {
+  document.getElementById('basicsGrid').addEventListener('input', e => {
+    const k = e.target.dataset.b;
+    if (!k) return;
+    S.basics[k] = e.target.value;
+    saveState(); update();
+  });
+  document.getElementById('basicsGrid').addEventListener('change', e => {
+    const k = e.target.dataset.b;
+    if (!k) return;
+    S.basics[k] = e.target.value;
+    saveState(); update();
+  });
+  document.getElementById('basicsToggles').addEventListener('change', e => {
+    const k = e.target.dataset.t;
+    if (!k) return;
+    S.toggles[k] = e.target.checked;
+    saveState(); renderOptional(); update();
+  });
+  document.getElementById('groups').addEventListener('input', e => {
+    const k = e.target.dataset.v;
+    if (!k) return;
+    S.env[k] = e.target.value;
+    saveState(); update();
+  });
+  document.getElementById('groups').addEventListener('change', e => {
+    const k = e.target.dataset.v;
+    if (!k) return;
+    S.env[k] = e.target.value;
+    saveState(); update();
+  });
+  document.getElementById('searchInput').addEventListener('input', applyFilter);
+  document.getElementById('onlyFilled').addEventListener('change', applyFilter);
+
+  document.getElementById('btnDl').addEventListener('click', () => {
+    const f = orderedFiles()[curIdx];
+    if (f) download(f.name, f.gen());
+  });
+  document.getElementById('btnCopy').addEventListener('click', async () => {
+    const f = orderedFiles()[curIdx];
+    if (!f) return;
+    const text = f.gen();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('已复制 ' + f.name);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); ta.remove();
+      toast('已复制 ' + f.name);
+    }
+  });
+  document.getElementById('btnZip').addEventListener('click', downloadZip);
+  document.getElementById('btnReset').addEventListener('click', () => {
+    if (!confirm('确定清空所有已填写内容并恢复默认配置？')) return;
+    localStorage.removeItem(STORE_KEY);
+    location.reload();
+  });
+}
+
+/* ================= init ================= */
+loadState();
+renderBasics();
+renderGroups();
+bindEvents();
+update();
+</script>
+</body>
+</html>
