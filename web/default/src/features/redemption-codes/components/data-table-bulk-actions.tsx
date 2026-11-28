@@ -18,7 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation } from '@tanstack/react-query'
 import type { Table } from '@tanstack/react-table'
-import { Trash2 } from 'lucide-react'
+import dayjs from 'dayjs'
+import { Download, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -32,10 +33,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { downloadCsv } from '@/lib/csv'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 
 import { batchDeleteRedemptions } from '../api'
+import { buildRedemptionCsv } from '../lib'
 import type { Redemption } from '../types'
 import { useRedemptions } from './redemptions-provider'
 
@@ -56,6 +59,15 @@ export function DataTableBulkActions(props: DataTableBulkActionsProps) {
     })
     return selectedCodes.join('\n')
   }, [selectedRows])
+
+  const downloadSelectedCsv = () => {
+    const codes = selectedRows.map((row) => row.original)
+    if (!codes.length) return
+    downloadCsv(
+      `redemption-codes-${dayjs().format('YYYYMMDD-HHmmss')}.csv`,
+      buildRedemptionCsv(codes, t)
+    )
+  }
 
   const deletion = useMutation({
     mutationFn: async (targets: Redemption[]) => {
@@ -99,6 +111,22 @@ export function DataTableBulkActions(props: DataTableBulkActionsProps) {
           successTooltip={t('Codes copied!')}
           aria-label={t('Copy selected codes')}
         />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='outline'
+                size='icon'
+                className='size-8'
+                aria-label={t('Download selected codes as CSV')}
+                onClick={downloadSelectedCsv}
+              />
+            }
+          >
+            <Download aria-hidden='true' />
+          </TooltipTrigger>
+          <TooltipContent>{t('Download selected codes as CSV')}</TooltipContent>
+        </Tooltip>
         <Tooltip>
           <TooltipTrigger
             render={
