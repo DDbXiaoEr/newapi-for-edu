@@ -1931,6 +1931,7 @@
     "Downgrade to pre-purchase group": "Понизить до группы до покупки",
     "Downgrade to this group after the subscription expires": "Понизить до этой группы после истечения подписки",
     "Download": "Скачать",
+    "Download selected codes as CSV": "Скачать выбранные коды в CSV",
     "Drag mode": "Режим перетаскивания",
     "Drag mode help": "Справка по перетаскиванию",
     "Drag the handle to move a channel.": "Перетащите канал за ручку.",
@@ -2026,7 +2027,6 @@
     "Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.": "Получайте вознаграждения, когда пользователи регистрируются по вашей реферальной ссылке. Переводите накопленные вознаграждения на баланс в любое время.",
     "Earnings": "Доход",
     "Edit": "Редактировать",
-
     "Edit access token": "Изменить токен доступа",
     "Edit all channels with tag:": "Редактировать все каналы с тегом:",
     "Edit Announcement": "Редактировать объявление",

@@ -22,6 +22,15 @@ For commercial licensing, please contact support@quantumnous.com
 export { isRedemptionExpired, isTimestampExpired } from './utils'
 
 // ============================================================================
+// CSV Export Utilities
+// ============================================================================
+export {
+  buildRedemptionCsv,
+  getRedemptionCsvHeader,
+  getRedemptionCsvRow,
+} from './csv'
+
+// ============================================================================
 // Form Utilities
 // ============================================================================
 export {

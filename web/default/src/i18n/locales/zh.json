@@ -1931,6 +1931,7 @@
     "Downgrade to pre-purchase group": "降级到购买前分组",
     "Downgrade to this group after the subscription expires": "订阅过期后降级到该分组",
     "Download": "下载",
+    "Download selected codes as CSV": "下载选中的兑换码（CSV）",
     "Drag mode": "拖拽模式",
     "Drag mode help": "拖拽模式帮助",
     "Drag the handle to move a channel.": "按住左侧拖拽手柄移动渠道。",
@@ -2026,7 +2027,6 @@
     "Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.": "用户通过您的推荐链接注册后，您即可获得奖励。可随时将累计奖励转入余额。",
     "Earnings": "收益",
     "Edit": "编辑",
-
     "Edit access token": "编辑访问令牌",
     "Edit all channels with tag:": "编辑所有带有标签的渠道：",
     "Edit Announcement": "编辑公告",

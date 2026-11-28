@@ -1931,6 +1931,7 @@
     "Downgrade to pre-purchase group": "Rétrograder vers le groupe d'avant l'achat",
     "Downgrade to this group after the subscription expires": "Rétrograder vers ce groupe après l'expiration de l'abonnement",
     "Download": "Télécharger",
+    "Download selected codes as CSV": "Télécharger les codes sélectionnés en CSV",
     "Drag mode": "Mode glisser-déposer",
     "Drag mode help": "Aide au déplacement",
     "Drag the handle to move a channel.": "Faites glisser la poignée pour déplacer un canal.",
@@ -2026,7 +2027,6 @@
     "Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.": "Gagnez des récompenses quand des utilisateurs rejoignent via votre lien de parrainage. Transférez-les vers votre solde à tout moment.",
     "Earnings": "Gains",
     "Edit": "Modifier",
-
     "Edit access token": "Modifier le jeton d’accès",
     "Edit all channels with tag:": "Modifier tous les canaux avec l'étiquette :",
     "Edit Announcement": "Modifier l'annonce",

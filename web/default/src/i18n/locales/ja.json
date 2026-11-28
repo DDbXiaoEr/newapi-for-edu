@@ -1931,6 +1931,7 @@
     "Downgrade to pre-purchase group": "購入前のグループにダウングレード",
     "Downgrade to this group after the subscription expires": "サブスクリプションの有効期限が切れた後、このグループにダウングレードします",
     "Download": "ダウンロード",
+    "Download selected codes as CSV": "選択したコードをCSVでダウンロード",
     "Drag mode": "ドラッグモード",
     "Drag mode help": "ドラッグモードの使い方",
     "Drag the handle to move a channel.": "ハンドルをドラッグしてチャネルを移動します。",
@@ -2026,7 +2027,6 @@
     "Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.": "ユーザーがあなたの紹介リンクから登録すると報酬を獲得できます。貯まった報酬はいつでも残高へ振り替えられます。",
     "Earnings": "収益",
     "Edit": "編集",
-
     "Edit access token": "アクセストークンを編集",
     "Edit all channels with tag:": "タグを持つすべてのチャネルを編集:",
     "Edit Announcement": "お知らせを編集",

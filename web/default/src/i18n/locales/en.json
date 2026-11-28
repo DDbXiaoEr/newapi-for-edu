@@ -1931,6 +1931,7 @@
     "Downgrade to pre-purchase group": "Downgrade to pre-purchase group",
     "Downgrade to this group after the subscription expires": "Downgrade to this group after the subscription expires",
     "Download": "Download",
+    "Download selected codes as CSV": "Download selected codes as CSV",
     "Drag mode": "Drag mode",
     "Drag mode help": "Drag mode help",
     "Drag the handle to move a channel.": "Drag the handle to move a channel.",
@@ -2026,7 +2027,6 @@
     "Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.": "Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.",
     "Earnings": "Earnings",
     "Edit": "Edit",
-
     "Edit access token": "Edit access token",
     "Edit all channels with tag:": "Edit all channels with tag:",
     "Edit Announcement": "Edit Announcement",

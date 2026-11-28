@@ -1931,6 +1931,7 @@
     "Downgrade to pre-purchase group": "Hạ xuống nhóm trước khi mua",
     "Downgrade to this group after the subscription expires": "Hạ xuống nhóm này sau khi đăng ký hết hạn",
     "Download": "Tải xuống",
+    "Download selected codes as CSV": "Tải các mã đã chọn dưới dạng CSV",
     "Drag mode": "Chế độ kéo thả",
     "Drag mode help": "Hướng dẫn chế độ kéo thả",
     "Drag the handle to move a channel.": "Giữ và kéo tay nắm để di chuyển kênh.",
@@ -2026,7 +2027,6 @@
     "Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.": "Nhận phần thưởng khi người dùng đăng ký qua liên kết giới thiệu của bạn. Chuyển phần thưởng tích lũy vào số dư bất cứ lúc nào.",
     "Earnings": "Thu nhập",
     "Edit": "Chỉnh sửa",
-
     "Edit access token": "Chỉnh sửa token truy cập",
     "Edit all channels with tag:": "Chỉnh sửa tất cả các kênh với thẻ:",
     "Edit Announcement": "Chỉnh sửa thông báo",
