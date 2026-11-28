@@ -82,6 +82,8 @@ Deltas versus upstream [NEWAPI](https://github.com/Calcium-Ion/new-api). Everyth
 | Hide user group in UI | ✅ Done | Profile, keys, and model square hide group/user ID; model square shows only the current group's models |
 | Course / class management | 🔜 Planned | Per-course grants and teacher class management |
 
+> 💡 **When to use group-channel bindings**: This feature is intended for users within organizations that have confidentiality requirements — pinning a group to dedicated channels keeps requests and data away from other groups' upstreams. It assumes the organization has sufficient in-house exclusive compute capacity, or fully trusted upstream providers (e.g., official/commercial endpoints under NDA); the binding alone cannot meet confidentiality needs without one of these.
+
 ### 🛠️ Deployment and operations
 
 | Feature | Status | Description |
@@ -163,7 +165,7 @@ Since this project is developed on top of NEWAPI, most basic functionality docum
 
 - 🏫 **LDAP / CAS campus login**: student/faculty ID against campus SSO
 - 🧭 **Directory group assignment**: map LDAP / CAS attributes onto existing groups
-- 🔗 **Group-channel bindings**: pin channels per group+model; unbound models keep upstream routing
+- 🔗 **Group-channel bindings**: pin channels per group+model; unbound models keep upstream routing (designed for confidentiality needs — requires sufficient in-house exclusive compute or fully trusted upstream providers)
 - 🔒 **Tokens locked to account group**: users cannot pick a token group; model square shows only the current group's models
 - 👥 **Batch assign users to group**: admins can move selected users into a target group
 - 🧾 **Login sessions + syslog**: server-side sessions with revocation; optional syslog with a dial timeout
