@@ -226,9 +226,6 @@ func InitDB() (err error) {
 			common.SetLogDatabaseType(dbType)
 		}
 		initCol()
-		if common.DebugEnabled {
-			db = db.Debug()
-		}
 		DB = db
 		// MySQL charset/collation startup check: ensure Chinese-capable charset
 		if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
@@ -281,9 +278,6 @@ func InitLogDB() (err error) {
 	if err == nil {
 		common.SetLogDatabaseType(dbType)
 		initCol()
-		if common.DebugEnabled {
-			db = db.Debug()
-		}
 		LOG_DB = db
 		// If log DB is MySQL, also ensure Chinese-capable charset
 		if common.UsingLogDatabase(common.DatabaseTypeMySQL) {
