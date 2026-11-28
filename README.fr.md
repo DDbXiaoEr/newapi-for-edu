@@ -82,6 +82,8 @@ Différences par rapport à l'amont [NEWAPI](https://github.com/Calcium-Ion/new-
 | Masquer le groupe dans l'UI | ✅ Fait | Profil, clés et place des modèles masquent groupe/ID ; la place n'affiche que les modèles du groupe courant |
 | Gestion des cours / classes | 🔜 Prévu | Droits par cours et gestion des classes par les enseignants |
 
+> 💡 **Cas d'usage de la liaison groupe-canal** : cette fonctionnalité est destinée aux utilisateurs d'organisations ayant des exigences de confidentialité — épingler un groupe à des canaux dédiés empêche les requêtes et les données de transiter par les amonts des autres groupes. Elle suppose que l'organisation dispose de capacités de calcul dédiées internes suffisantes, ou de fournisseurs amont entièrement fiables (points de terminaison officiels/commerciaux sous NDA) ; sans ces conditions, la liaison seule ne suffit pas à répondre aux exigences de confidentialité.
+
 ### 🛠️ Déploiement et exploitation
 
 | Fonctionnalité | Statut | Description |
@@ -163,7 +165,7 @@ Image backend seul (sans frontend intégré) : `make docker-backend` → `newapi
 
 - 🏫 **Connexion LDAP / CAS campus** : numéro d'étudiant/employé contre le SSO campus
 - 🧭 **Affectation automatique de groupe** : mapper les attributs LDAP / CAS vers les groupes existants
-- 🔗 **Liaison groupe-canal** : épingler les canaux par groupe+modèle ; les modèles non liés gardent le routage amont
+- 🔗 **Liaison groupe-canal** : épingler les canaux par groupe+modèle ; les modèles non liés gardent le routage amont (conçue pour la confidentialité — nécessite des capacités de calcul dédiées internes suffisantes ou des fournisseurs amont entièrement fiables)
 - 🔒 **Jetons verrouillés sur le groupe du compte** : l'utilisateur ne choisit pas le groupe du jeton ; la place n'affiche que les modèles du groupe courant
 - 👥 **Affectation groupée des utilisateurs** : l'admin peut déplacer une sélection vers un groupe
 - 🧾 **Sessions + syslog** : sessions côté serveur avec révocation ; syslog optionnel avec timeout de connexion
