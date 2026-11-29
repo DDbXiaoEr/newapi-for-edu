@@ -269,6 +269,8 @@ export const channelFormSchema = z
     http_protocol: z.enum(['auto', 'http1']).optional(),
     http2_connection_shards: z.number().int().optional(),
     tls_insecure_skip_verify: z.boolean().optional(),
+    tls_client_cert: z.string().optional(),
+    tls_client_key: z.string().optional(),
     pass_through_body_enabled: z.boolean().optional(),
     responses_websocket_enabled: z.boolean().optional(),
     system_prompt: z.string().optional(),
@@ -421,6 +423,15 @@ export const channelFormSchema = z
         ERROR_MESSAGES.INVALID_HTTP1_WITH_SHARDS
       )
     }
+    const hasClientCert = Boolean(data.tls_client_cert?.trim())
+    const hasClientKey = Boolean(data.tls_client_key?.trim())
+    if (hasClientCert !== hasClientKey) {
+      addRequiredIssue(
+        ctx,
+        hasClientCert ? 'tls_client_key' : 'tls_client_cert',
+        ERROR_MESSAGES.MTLS_CERT_KEY_PAIR_REQUIRED
+      )
+    }
   })
 
 export type ChannelFormValues = z.infer<typeof channelFormSchema>
@@ -464,6 +475,8 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   http_protocol: HTTP_PROTOCOL_AUTO,
   http2_connection_shards: 1,
   tls_insecure_skip_verify: false,
+  tls_client_cert: '',
+  tls_client_key: '',
   pass_through_body_enabled: false,
   responses_websocket_enabled: false,
   system_prompt: '',
@@ -512,6 +525,8 @@ export function transformChannelToFormDefaults(
     http_protocol: HTTP_PROTOCOL_AUTO as 'auto' | 'http1',
     http2_connection_shards: 1,
     tls_insecure_skip_verify: false,
+    tls_client_cert: '',
+    tls_client_key: '',
     pass_through_body_enabled: false,
     responses_websocket_enabled: false,
     system_prompt: '',
@@ -534,6 +549,8 @@ export function transformChannelToFormDefaults(
         http_protocol: protocol,
         http2_connection_shards: protocol === HTTP_PROTOCOL_HTTP1 ? 1 : shards,
         tls_insecure_skip_verify: parsed.tls_insecure_skip_verify === true,
+        tls_client_cert: parsed.tls_client_cert || '',
+        tls_client_key: parsed.tls_client_key || '',
         pass_through_body_enabled: parsed.pass_through_body_enabled || false,
         responses_websocket_enabled:
           parsed.responses_websocket_enabled === true,
@@ -699,6 +716,14 @@ export function buildSettingJSON(formData: ChannelFormValues): string {
   }
   if (formData.tls_insecure_skip_verify === true) {
     settingObj.tls_insecure_skip_verify = true
+  }
+  const tlsClientCert = formData.tls_client_cert?.trim()
+  const tlsClientKey = formData.tls_client_key?.trim()
+  if (tlsClientCert) {
+    settingObj.tls_client_cert = tlsClientCert
+  }
+  if (tlsClientKey) {
+    settingObj.tls_client_key = tlsClientKey
   }
 
   return JSON.stringify(settingObj)

@@ -307,6 +307,8 @@ const SENSITIVE_FORM_FIELDS = [
   'http_protocol',
   'http2_connection_shards',
   'tls_insecure_skip_verify',
+  'tls_client_cert',
+  'tls_client_key',
   'pass_through_body_enabled',
   'responses_websocket_enabled',
   'system_prompt',
@@ -2200,30 +2202,88 @@ export function ChannelMutateDrawer({
     />
   )
 
-  const tlsInsecureSkipVerifyFields = (
-    <FormField
-      control={form.control}
-      name='tls_insecure_skip_verify'
-      render={({ field }) => (
-        <FormItem className='flex items-center justify-between px-4 py-3'>
-          <div className='space-y-0.5'>
-            <FormLabel>{t('Skip Upstream TLS Verification')}</FormLabel>
+  const tlsSecurityFields = (
+    <>
+      <FormField
+        control={form.control}
+        name='tls_insecure_skip_verify'
+        render={({ field }) => (
+          <FormItem className='flex items-center justify-between px-4 py-3'>
+            <div className='space-y-0.5'>
+              <FormLabel>{t('Skip Upstream TLS Verification')}</FormLabel>
+              <FormDescription>
+                {t(
+                  'Accept upstream certificates that fail validation, such as self-signed ones. Only enable for trusted internal upstreams.'
+                )}
+              </FormDescription>
+            </div>
+            <FormControl>
+              <Switch
+                disabled={sensitiveLocked}
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
+            </FormControl>
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name='tls_client_cert'
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{t('Client Certificate (PEM)')}</FormLabel>
+            <FormControl>
+              <Textarea
+                rows={4}
+                className='font-mono text-xs'
+                placeholder={
+                  '-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----'
+                }
+                disabled={sensitiveLocked}
+                spellCheck={false}
+                autoComplete='off'
+                {...field}
+              />
+            </FormControl>
             <FormDescription>
               {t(
-                'Accept upstream certificates that fail validation, such as self-signed ones. Only enable for trusted internal upstreams.'
+                'PEM-encoded client certificate presented to the upstream for mutual TLS (mTLS).'
               )}
             </FormDescription>
-          </div>
-          <FormControl>
-            <Switch
-              disabled={sensitiveLocked}
-              checked={field.value}
-              onCheckedChange={field.onChange}
-            />
-          </FormControl>
-        </FormItem>
-      )}
-    />
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name='tls_client_key'
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{t('Client Private Key (PEM)')}</FormLabel>
+            <FormControl>
+              <Textarea
+                rows={4}
+                className='font-mono text-xs'
+                placeholder={
+                  '-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----'
+                }
+                disabled={sensitiveLocked}
+                spellCheck={false}
+                autoComplete='off'
+                {...field}
+              />
+            </FormControl>
+            <FormDescription>
+              {t(
+                'PEM-encoded private key that matches the client certificate. Keep it secret.'
+              )}
+            </FormDescription>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    </>
   )
 
   const routingFields = (
@@ -4859,7 +4919,7 @@ export function ChannelMutateDrawer({
                 {proxyFields}
                 {httpProtocolFields}
                 {httpShardsFields}
-                {tlsInsecureSkipVerifyFields}
+                {tlsSecurityFields}
               </fieldset>
             </div>
             {upstreamModelDetectionFields}

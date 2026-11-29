@@ -725,6 +725,37 @@ func TestChannelSettingsValidateHTTPTransport(t *testing.T) {
 	assert.Contains(t, err.Error(), "http2_connection_shards")
 }
 
+func TestChannelSettingsValidateTLSClientCertificate(t *testing.T) {
+	require.NoError(t, (*ChannelSettings)(nil).ValidateTLSClientCertificate())
+	require.NoError(t, (&ChannelSettings{}).ValidateTLSClientCertificate())
+	require.NoError(t, (&ChannelSettings{TLSInsecureSkipVerify: true}).ValidateTLSClientCertificate())
+
+	err := (&ChannelSettings{TLSClientCert: "cert-only"}).ValidateTLSClientCertificate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "tls_client_cert and tls_client_key")
+
+	err = (&ChannelSettings{TLSClientKey: "key-only"}).ValidateTLSClientCertificate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "tls_client_cert and tls_client_key")
+
+	err = (&ChannelSettings{TLSClientCert: "not-a-cert", TLSClientKey: "not-a-key"}).ValidateTLSClientCertificate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "invalid tls_client_cert or tls_client_key")
+
+	// mTLS material survives the setting JSON round trip.
+	encoded, err := json.Marshal(ChannelSettings{
+		TLSClientCert: "-----BEGIN CERTIFICATE-----",
+		TLSClientKey:  "-----BEGIN EC PRIVATE KEY-----",
+	})
+	require.NoError(t, err)
+	assert.Contains(t, string(encoded), `"tls_client_cert"`)
+	assert.Contains(t, string(encoded), `"tls_client_key"`)
+	var decoded ChannelSettings
+	require.NoError(t, json.Unmarshal(encoded, &decoded))
+	assert.True(t, decoded.HasTLSClientCertificate())
+	assert.False(t, (ChannelSettings{}).HasTLSClientCertificate())
+}
+
 func TestChannelOtherSettingsValidateToolLossPolicy(t *testing.T) {
 	require.NoError(t, (*ChannelOtherSettings)(nil).ValidateToolLossPolicy())
 	require.NoError(t, (&ChannelOtherSettings{}).ValidateToolLossPolicy())
