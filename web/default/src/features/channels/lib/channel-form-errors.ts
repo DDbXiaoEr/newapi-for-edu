@@ -43,6 +43,8 @@ const ADVANCED_SETTINGS_FIELDS = new Set<FieldPath<ChannelFormValues>>([
   'http_protocol',
   'http2_connection_shards',
   'tls_insecure_skip_verify',
+  'tls_client_cert',
+  'tls_client_key',
   'system_prompt',
   'system_prompt_override',
   'allow_service_tier',

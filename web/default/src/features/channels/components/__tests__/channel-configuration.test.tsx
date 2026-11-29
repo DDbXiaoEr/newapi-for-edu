@@ -1661,6 +1661,56 @@ test('turning on the upstream TLS verification skip saves it in the channel sett
   })
 })
 
+test('a saved client certificate marks Other Settings configured and populates the PEM fields', async () => {
+  const clientCert =
+    '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----'
+  const clientKey =
+    '-----BEGIN EC PRIVATE KEY-----\nMHc\n-----END EC PRIVATE KEY-----'
+  editingChannel = {
+    ...editingChannel,
+    setting: JSON.stringify({
+      tls_client_cert: clientCert,
+      tls_client_key: clientKey,
+    }),
+  }
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  const otherTab = screen.getByRole('tab', { name: /Other Settings/ })
+  expect(otherTab).toHaveAccessibleName(/Configured/)
+  await user.click(otherTab)
+  expect(
+    (screen.getByLabelText('Client Certificate (PEM)') as HTMLTextAreaElement)
+      .value
+  ).toBe(clientCert)
+  expect(
+    (screen.getByLabelText('Client Private Key (PEM)') as HTMLTextAreaElement)
+      .value
+  ).toBe(clientKey)
+})
+
+test('a client certificate without a private key blocks saving with a field error', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  render(<ConfigurationHarness currentRow={editingChannel} />)
+  await screen.findByDisplayValue('Existing channel')
+  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  fireEvent.change(screen.getByLabelText('Client Certificate (PEM)'), {
+    target: {
+      value: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----',
+    },
+  })
+  await user.click(screen.getByRole('button', { name: 'Update Channel' }))
+  expect(
+    await screen.findByText(
+      'Client certificate and private key must be provided together'
+    )
+  ).toBeInTheDocument()
+  expect(put).not.toHaveBeenCalled()
+})
+
 test('an invalid edit switches categories and replaces configured styling with the field error', async () => {
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)

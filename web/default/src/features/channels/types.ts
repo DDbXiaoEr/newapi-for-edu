@@ -92,6 +92,8 @@ export interface ChannelSettings {
   http_protocol?: 'auto' | 'http1' | string
   http2_connection_shards?: number
   tls_insecure_skip_verify?: boolean
+  tls_client_cert?: string
+  tls_client_key?: string
 }
 
 export interface ChannelOtherSettings {

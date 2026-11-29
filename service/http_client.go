@@ -341,14 +341,27 @@ func newTransportFactory(proxyURL *url.URL, tlsConfig *tls.Config) (func() *http
 }
 
 func newHTTPClientFromPolicy(policy HTTPTransportPolicy, proxyURL *url.URL, tlsConfig *tls.Config) (*http.Client, error) {
-	if policy.TLSInsecureSkipVerify {
-		tlsConfig = common.InsecureTLSConfig
-	}
+	tlsConfig = applyPolicyTLS(policy, tlsConfig)
 	factory, err := newTransportFactory(proxyURL, tlsConfig)
 	if err != nil {
 		return nil, err
 	}
 	return newHTTPClientFromTransportFactory(policy, factory), nil
+}
+
+// applyPolicyTLS makes the runtime policy authoritative for certificate
+// verification while preserving any channel mTLS client certificate material.
+func applyPolicyTLS(policy HTTPTransportPolicy, tlsConfig *tls.Config) *tls.Config {
+	if !policy.TLSInsecureSkipVerify {
+		return tlsConfig
+	}
+	if tlsConfig == nil {
+		return common.InsecureTLSConfig
+	}
+	clone := tlsConfig.Clone()
+	// #nosec G402 -- channel-scoped, admin-controlled upstream compatibility option.
+	clone.InsecureSkipVerify = true
+	return clone
 }
 
 func newHTTPClientFromTransportFactory(policy HTTPTransportPolicy, factory func() *http.Transport) *http.Client {
@@ -373,6 +386,9 @@ func newDirectHTTPClient(policy HTTPTransportPolicy, tlsConfig *tls.Config) *htt
 	if err != nil {
 		// Direct clients cannot fail proxy configuration.
 		transport := newRelayHTTPTransport()
+		if tlsConfig = applyPolicyTLS(policy, tlsConfig); tlsConfig != nil {
+			transport.TLSClientConfig = tlsConfig.Clone()
+		}
 		applyHTTPTransportPolicy(transport, policy)
 		return newRelayHTTPClient(transport)
 	}
@@ -399,10 +415,14 @@ func GetHttpClientWithProxy(rawProxyURL string) (*http.Client, error) {
 // GetHttpClientWithProxy / GetHttpClient for the empty-proxy case.
 func GetHttpClientWithProxySettings(rawProxyURL string, settings dto.ChannelSettings) (*http.Client, error) {
 	policy := NormalizeHTTPTransportPolicy(settings)
+	tlsConfig, err := BuildChannelTLSConfig(settings)
+	if err != nil {
+		return nil, err
+	}
 	trimmedProxyURL := strings.TrimSpace(rawProxyURL)
 
 	if trimmedProxyURL == "" {
-		return getOrCreateDirectClient(policy)
+		return getOrCreateDirectClient(policy, tlsConfig)
 	}
 
 	if client, ok := proxyClients.get(trimmedProxyURL, policy); ok {
@@ -418,13 +438,13 @@ func GetHttpClientWithProxySettings(rawProxyURL string, settings dto.ChannelSett
 		warnLegacyProxyURLOnce(config)
 	}
 	return proxyClients.getOrCreate(trimmedProxyURL, config, policy, func() (*http.Client, error) {
-		return newHTTPClientFromPolicy(policy, config.parsedURL, nil)
+		return newHTTPClientFromPolicy(policy, config.parsedURL, tlsConfig)
 	})
 }
 
-func getOrCreateDirectClient(policy HTTPTransportPolicy) (*http.Client, error) {
+func getOrCreateDirectClient(policy HTTPTransportPolicy, tlsConfig *tls.Config) (*http.Client, error) {
 	defaultPolicy := defaultHTTPTransportPolicy()
-	if policy == defaultPolicy {
+	if policy == defaultPolicy && tlsConfig == nil {
 		if client := GetHttpClient(); client != nil {
 			return client, nil
 		}
@@ -436,7 +456,7 @@ func getOrCreateDirectClient(policy HTTPTransportPolicy) (*http.Client, error) {
 		return client, nil
 	}
 	return proxyClients.getOrCreate("", nil, policy, func() (*http.Client, error) {
-		return newDirectHTTPClient(policy, nil), nil
+		return newDirectHTTPClient(policy, tlsConfig), nil
 	})
 }
 

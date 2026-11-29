@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"crypto/tls"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -35,6 +36,17 @@ type ChannelSettings struct {
 	// TLSInsecureSkipVerify accepts upstream certificates that fail
 	// verification, such as self-signed ones, for this channel only.
 	TLSInsecureSkipVerify bool `json:"tls_insecure_skip_verify,omitempty"`
+	// TLSClientCert is the PEM-encoded client certificate presented to the
+	// upstream when mutual TLS (mTLS) is required.
+	TLSClientCert string `json:"tls_client_cert,omitempty"`
+	// TLSClientKey is the PEM-encoded private key that matches TLSClientCert.
+	TLSClientKey string `json:"tls_client_key,omitempty"`
+}
+
+// HasTLSClientCertificate reports whether the channel configures mTLS client
+// certificate material.
+func (s ChannelSettings) HasTLSClientCertificate() bool {
+	return strings.TrimSpace(s.TLSClientCert) != "" || strings.TrimSpace(s.TLSClientKey) != ""
 }
 
 // BindsTaskPlugin reports whether the channel is bound to the task plugin,
@@ -84,6 +96,30 @@ func (s *ChannelSettings) ValidateHTTPTransport() error {
 	}
 	if protocol == HTTPProtocolHTTP1 && s.HTTP2ConnectionShards > 1 {
 		return fmt.Errorf("http2_connection_shards must be 1 when http_protocol is http1")
+	}
+	if err := s.ValidateTLSClientCertificate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ValidateTLSClientCertificate validates save-time mTLS channel settings. The
+// certificate and private key must be supplied together and form a matching
+// PEM-encoded key pair.
+func (s *ChannelSettings) ValidateTLSClientCertificate() error {
+	if s == nil {
+		return nil
+	}
+	certPEM := strings.TrimSpace(s.TLSClientCert)
+	keyPEM := strings.TrimSpace(s.TLSClientKey)
+	if certPEM == "" && keyPEM == "" {
+		return nil
+	}
+	if certPEM == "" || keyPEM == "" {
+		return fmt.Errorf("tls_client_cert and tls_client_key must be provided together")
+	}
+	if _, err := tls.X509KeyPair([]byte(certPEM), []byte(keyPEM)); err != nil {
+		return fmt.Errorf("invalid tls_client_cert or tls_client_key: %w", err)
 	}
 	return nil
 }

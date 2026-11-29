@@ -16,6 +16,9 @@ type HTTPTransportPolicy struct {
 	Protocol              string // dto.HTTPProtocolAuto or dto.HTTPProtocolHTTP1
 	Shards                int    // 1..dto.MaxHTTP2ConnectionShards
 	TLSInsecureSkipVerify bool
+	// TLSClientCertFingerprint identifies channel mTLS client certificate
+	// material without storing the secret in cache keys.
+	TLSClientCertFingerprint string
 }
 
 var httpTransportPolicyWarnings sync.Map
@@ -32,6 +35,7 @@ func defaultHTTPTransportPolicy() HTTPTransportPolicy {
 func NormalizeHTTPTransportPolicy(settings dto.ChannelSettings) HTTPTransportPolicy {
 	policy := defaultHTTPTransportPolicy()
 	policy.TLSInsecureSkipVerify = settings.TLSInsecureSkipVerify
+	policy.TLSClientCertFingerprint = ChannelTLSFingerprint(settings)
 
 	protocol := strings.ToLower(strings.TrimSpace(settings.HTTPProtocol))
 	switch protocol {
@@ -85,7 +89,7 @@ func warnHTTPTransportPolicyOnce(field, value string) {
 }
 
 func (p HTTPTransportPolicy) cacheKeyPart() string {
-	return fmt.Sprintf("%s|%d|%t", p.Protocol, p.Shards, p.TLSInsecureSkipVerify)
+	return fmt.Sprintf("%s|%d|%t|%s", p.Protocol, p.Shards, p.TLSInsecureSkipVerify, p.TLSClientCertFingerprint)
 }
 
 func (p HTTPTransportPolicy) String() string {

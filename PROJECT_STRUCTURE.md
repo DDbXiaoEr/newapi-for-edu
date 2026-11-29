@@ -1182,6 +1182,8 @@ newapi_2_-edu/
 │   ├── codex_oauth.go
 │   ├── codex_wham_usage.go
 │   ├── convert.go
+│   ├── channel_tls.go
+│   ├── channel_tls_test.go
 │   ├── convert_test.go
 │   ├── download.go
 │   ├── email_binding.go
@@ -1873,6 +1875,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   │   ├── aws-channel.test.ts
 │   │   │   │   │   │   │   ├── channel-field-update.test.ts
 │   │   │   │   │   │   │   ├── channel-table-row-id.test.ts
+│   │   │   │   │   │   │   ├── channel-tls.test.ts
 │   │   │   │   │   │   │   ├── channel-type-options.test.ts
 │   │   │   │   │   │   │   ├── header-passthrough.test.ts
 │   │   │   │   │   │   │   ├── inference-status.test.ts
