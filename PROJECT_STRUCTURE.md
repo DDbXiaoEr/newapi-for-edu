@@ -2464,6 +2464,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── task-public-address.test.ts
 │   │   │   │   │   ├── auth/
 │   │   │   │   │   │   ├── __tests__/
+│   │   │   │   │   │   │   ├── group-assignment-rules-editor.test.tsx
 │   │   │   │   │   │   │   ├── ldap-login-test.test.tsx
 │   │   │   │   │   │   │   ├── passkey-settings.test.tsx
 │   │   │   │   │   │   ├── custom-oauth/
