@@ -133,6 +133,52 @@
   .tgl:hover { color: var(--txt); }
   .tgl input { accent-color: var(--acc); width: 15px; height: 15px; cursor: pointer; }
 
+  /* ---------- external dependencies ---------- */
+  .ext-grid { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 16px; }
+  .ext-head, .ext-row {
+    display: grid; grid-template-columns: 146px minmax(0, .85fr) minmax(0, 1.3fr) 96px;
+    gap: 8px 10px; align-items: center;
+  }
+  .ext-head { font-size: 11.5px; color: var(--dim); padding: 0 11px; letter-spacing: .3px; }
+  .ext-row {
+    padding: 7px 10px; background: var(--bg-deep);
+    border: 1px solid var(--line-soft); border-radius: 9px;
+    transition: border-color .15s, opacity .15s;
+  }
+  .ext-row:hover { border-color: #2d4166; }
+  .ext-row.off { opacity: .5; }
+  .ext-row input { padding: 6px 9px; font-size: 12.5px; }
+  .ext-row .tgl { font-size: 12.5px; white-space: nowrap; }
+  .ext-note { padding: 0 18px 16px; font-size: 11.5px; color: var(--dim); }
+  .ext-note code { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  /* ---------- auto DSN ---------- */
+  .dsn-box {
+    margin: 0 18px 18px; padding: 12px 14px 13px;
+    background: var(--panel-2); border: 1px dashed var(--line);
+    border-radius: 10px;
+  }
+  .dsn-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 11px; }
+  .dsn-head b { font-size: 12.5px; font-weight: 600; }
+  .dsn-head .tgl { margin-left: auto; }
+  .dsn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .dsn-grid .fld label { font-size: 11.5px; }
+  .dsn-grid input, .dsn-grid select { padding: 6px 9px; font-size: 12.5px; }
+  .dsn-preview {
+    margin-top: 11px; padding: 8px 10px;
+    background: var(--bg-deep); border: 1px solid var(--line-soft); border-radius: 7px;
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.7;
+    color: var(--acc-2); word-break: break-all; white-space: pre-wrap;
+  }
+  .dsn-preview.empty { color: var(--dim); }
+  input[readonly] { color: var(--muted); cursor: not-allowed; background: #0a1120; }
+  .var-row.auto-filled .var-desc { color: var(--acc-2); }
+  @media (max-width: 640px) {
+    .ext-head { display: none; }
+    .ext-row { grid-template-columns: 1fr 1fr; }
+    .ext-row .tgl { grid-column: 1 / -1; }
+  }
+
   /* ---------- env var groups ---------- */
   .searchbar {
     position: sticky; top: 63px; z-index: 40;
@@ -297,6 +343,22 @@
     <div class="basics-grid" id="optionalGrid" style="display:none; padding-top:0; border-top:1px dashed var(--line-soft);"><!-- 可选对象参数 --></div>
 
     <div class="panel-head" style="border-top:1px solid var(--line-soft);">
+      <span class="dot" style="background:var(--warn)"></span>
+      <h2>外部依赖 Service</h2>
+      <span class="hint">数据库 / 缓存在集群外时，生成 Service + Endpoints 指向外部地址</span>
+    </div>
+    <div class="ext-grid" id="externalGrid"><!-- JS 渲染 --></div>
+    <div class="ext-note">连接串可直接使用服务名访问集群外数据库，例如 <code>postgres.newapi.svc.cluster.local:5432</code>；填写地址后会自动生成 <code>SQL_DSN</code> / <code>LOG_SQL_DSN</code>。</div>
+    <div class="dsn-box" id="dsnBox" style="display:none">
+      <div class="dsn-head">
+        <b>自动生成数据库 DSN</b>
+        <label class="tgl"><input type="checkbox" id="dsnAuto" data-d="auto" checked>自动写入 SQL_DSN / LOG_SQL_DSN</label>
+      </div>
+      <div class="dsn-grid" id="dsnGrid"><!-- JS 渲染 --></div>
+      <div class="dsn-preview empty" id="dsnPreview" aria-live="polite"></div>
+    </div>
+
+    <div class="panel-head" style="border-top:1px solid var(--line-soft);">
       <span class="dot" style="background:var(--acc-2)"></span>
       <h2>环境变量</h2>
       <span class="hint">留空的变量不会写入清单</span>
@@ -339,7 +401,7 @@
 </div>
 
 <footer>
-  生成的环境变量以 <b>env</b> 方式直接注入 Pod（敏感变量可选 Secret 引用），配置项与程序启动检测逻辑一一对应 · 纯前端页面，数据不出浏览器。
+  生成的环境变量以 <b>env</b> 方式直接注入 Pod（敏感变量可选 Secret 引用），配置项与程序启动检测逻辑一一对应 · 支持为集群外数据库 / 缓存生成 Service · 纯前端页面，数据不出浏览器。
 </footer>
 
 <div id="toast" role="status">
@@ -546,11 +608,38 @@ const OPTIONAL = [
   ['hpaCpu',    'HPA CPU 目标利用率 %', 'num',  '70'],
 ];
 
+/* 外部依赖：数据库 / 缓存等部署在集群外时，生成 Service(+Endpoints) 供 Pod 通过服务名访问。
+ * host 为 IP 时生成 ClusterIP Service + Endpoints；为域名时生成 ExternalName Service。 */
+const EXTERNAL = [
+  { id: 'postgres',   label: 'PostgreSQL', name: 'postgres',   host: '', port: '5432', portName: 'postgresql', enabled: true  },
+  { id: 'mysql',      label: 'MySQL',      name: 'mysql',      host: '', port: '3306', portName: 'mysql',      enabled: false },
+  { id: 'redis',      label: 'Redis',      name: 'redis',      host: '', port: '6379', portName: 'redis',      enabled: true  },
+  { id: 'clickhouse', label: 'ClickHouse', name: 'clickhouse', host: '', port: '9000', portName: 'native',     enabled: false },
+  { id: 'ldap',       label: 'LDAP',       name: 'ldap',       host: '', port: '389',  portName: 'ldap',       enabled: false },
+];
+
+/* 自动生成数据库 DSN 的默认参数 */
+const DSN_DEFAULTS = {
+  auto: true,
+  type: 'auto',
+  user: 'newapi',
+  password: '',
+  database: 'newapi',
+  ssl: 'disable',
+  logMode: 'same',
+  logUser: 'default',
+  logPassword: '',
+  logDatabase: 'newapi_logs',
+};
+
 /* ================= 状态 ================= */
-const S = { basics: {}, toggles: {}, optional: {}, env: {} };
+const S = { basics: {}, toggles: {}, optional: {}, ext: {}, dsn: {}, env: {} };
 BASICS.forEach(([k, , , d]) => S.basics[k] = d);
 TOGGLES.forEach(([k, , d]) => S.toggles[k] = d);
 OPTIONAL.forEach(([k, , , d]) => S.optional[k] = d);
+EXTERNAL.forEach(({ id, name, host, port, portName, enabled }) =>
+  S.ext[id] = { enabled, name, host, port, portName });
+Object.assign(S.dsn, DSN_DEFAULTS);
 const STORE_KEY = 'k8s-gen-newapi-v1';
 
 function saveState() {
@@ -564,6 +653,10 @@ function loadState() {
     Object.assign(S.basics, data.basics || {});
     Object.assign(S.toggles, data.toggles || {});
     Object.assign(S.optional, data.optional || {});
+    Object.keys(data.ext || {}).forEach(id => {
+      if (S.ext[id]) Object.assign(S.ext[id], data.ext[id] || {});
+    });
+    Object.assign(S.dsn, data.dsn || {});
     Object.assign(S.env, data.env || {});
   } catch (e) {}
 }
@@ -592,6 +685,8 @@ function renderBasics() {
     TOGGLES.map(([k, label]) =>
       `<label class="tgl"><input type="checkbox" data-t="${k}"${S.toggles[k] ? ' checked' : ''}>${label}</label>`).join('');
   renderOptional();
+  renderExternal();
+  renderDsn();
 }
 function renderOptional() {
   const on = S.toggles.ing || S.toggles.hpa || S.toggles.nsObj;
@@ -606,6 +701,184 @@ function renderOptional() {
     el.addEventListener('input', () => { S.optional[el.dataset.b] = el.value; saveState(); update(); }));
   grid.querySelectorAll('select[data-b]').forEach(el =>
     el.addEventListener('change', () => { S.optional[el.dataset.b] = el.value; saveState(); update(); }));
+}
+
+function renderExternal() {
+  const head = `<div class="ext-head">
+    <span>启用</span><span>服务名（集群内 DNS）</span><span>外部地址（IP 或域名）</span><span>端口</span>
+  </div>`;
+  document.getElementById('externalGrid').innerHTML = head + EXTERNAL.map(({ id, label }) => {
+    const c = S.ext[id];
+    return `<div class="ext-row${c.enabled ? '' : ' off'}" data-xr="${id}">
+      <label class="tgl"><input type="checkbox" data-x="${id}" data-xf="enabled"${c.enabled ? ' checked' : ''}>${label}</label>
+      <input type="text" class="mono" data-x="${id}" data-xf="name" value="${escAttr(c.name)}" placeholder="${escAttr(label.toLowerCase())}" aria-label="${escAttr(label)} 服务名">
+      <input type="text" class="mono" data-x="${id}" data-xf="host" value="${escAttr(c.host)}" placeholder="10.0.0.12 或 db.example.com" aria-label="${escAttr(label)} 外部地址">
+      <input type="text" class="mono" data-x="${id}" data-xf="port" value="${escAttr(c.port)}" placeholder="${escAttr(c.port)}" aria-label="${escAttr(label)} 端口">
+    </div>`;
+  }).join('');
+}
+
+/* ============ 自动生成数据库 DSN ============ */
+function dsnDbTypes() {
+  return ['postgres', 'mysql'].filter(t => S.ext[t] && S.ext[t].enabled);
+}
+
+function resolveDsnDb() {
+  const enabled = dsnDbTypes();
+  if (!enabled.length) return '';
+  const want = S.dsn.type && S.dsn.type !== 'auto' ? S.dsn.type : '';
+  if (want && enabled.includes(want)) return want;
+  return enabled.includes('postgres') ? 'postgres' : enabled[0];
+}
+
+function dsnService(type) {
+  const c = S.ext[type];
+  if (!c) return null;
+  if (!String(c.host || '').trim()) return null;
+  const name = String(c.name || type).trim() || type;
+  const port = String(c.port).split(',')[0].trim() || (type === 'postgres' ? '5432' : '3306');
+  return { svc: `${name}.${nsName()}.svc.cluster.local`, port };
+}
+
+function buildSqlDsn() {
+  const type = resolveDsnDb();
+  if (!type) return '';
+  const svc = dsnService(type);
+  if (!svc) return '';
+  const user = String(S.dsn.user || '').trim();
+  const pass = String(S.dsn.password || '');
+  const db = String(S.dsn.database || '').trim();
+  if (!db) return '';
+  if (type === 'postgres') {
+    const auth = encodeURIComponent(user) + ':' + encodeURIComponent(pass);
+    return `postgresql://${auth}@${svc.svc}:${svc.port}/${encodeURIComponent(db)}?sslmode=${S.dsn.ssl || 'disable'}`;
+  }
+  return `${user}:${pass}@tcp(${svc.svc}:${svc.port})/${db}`;
+}
+
+function buildClickhouseDsn() {
+  const c = S.ext.clickhouse;
+  if (!c || !c.enabled || !String(c.host || '').trim()) return '';
+  const name = String(c.name || 'clickhouse').trim() || 'clickhouse';
+  const port = String(c.port).split(',')[0].trim() || '9000';
+  const db = String(S.dsn.logDatabase || '').trim();
+  if (!db) return '';
+  const user = encodeURIComponent(String(S.dsn.logUser || 'default').trim() || 'default');
+  const pass = encodeURIComponent(String(S.dsn.logPassword || ''));
+  return `clickhouse://${user}:${pass}@${name}.${nsName()}.svc.cluster.local:${port}/${encodeURIComponent(db)}`;
+}
+
+function dsnField(key, label, val, ph) {
+  return `<div class="fld"><label>${label}</label>
+    <input type="text" class="mono" data-d="${key}" value="${escAttr(val)}" placeholder="${escAttr(ph || '')}" aria-label="${escAttr(label)}">
+  </div>`;
+}
+
+function renderDsn() {
+  const box = document.getElementById('dsnBox');
+  if (!dsnDbTypes().length) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const autoBox = document.getElementById('dsnAuto');
+  if (autoBox) autoBox.checked = !!S.dsn.auto;
+
+  const type = resolveDsnDb();
+  const items = [
+    `<div class="fld"><label>数据库类型</label><select data-d="type" aria-label="数据库类型">` +
+      [['auto', '自动'], ['postgres', 'PostgreSQL'], ['mysql', 'MySQL']].map(([v, l]) =>
+        `<option value="${v}"${(S.dsn.type || 'auto') === v ? ' selected' : ''}>${l}</option>`).join('') +
+    `</select></div>`,
+    dsnField('user', '用户名', S.dsn.user, 'newapi'),
+    dsnField('password', '密码', S.dsn.password, '数据库密码'),
+    dsnField('database', '数据库名', S.dsn.database, 'newapi'),
+  ];
+  if (type === 'postgres') {
+    items.push(`<div class="fld"><label>SSL 模式</label><select data-d="ssl" aria-label="SSL 模式">` +
+      ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'].map(v =>
+        `<option value="${v}"${(S.dsn.ssl || 'disable') === v ? ' selected' : ''}>${v}</option>`).join('') +
+      `</select></div>`);
+  }
+  items.push(`<div class="fld"><label>日志库</label><select data-d="logMode" aria-label="日志库">` +
+    [['same', '同主库'], ['clickhouse', 'ClickHouse'], ['manual', '手动填写']].map(([v, l]) =>
+      `<option value="${v}"${(S.dsn.logMode || 'same') === v ? ' selected' : ''}>${l}</option>`).join('') +
+    `</select></div>`);
+  if (S.dsn.logMode === 'clickhouse') {
+    items.push(dsnField('logUser', 'ClickHouse 用户', S.dsn.logUser, 'default'));
+    items.push(dsnField('logPassword', 'ClickHouse 密码', S.dsn.logPassword, ''));
+    items.push(dsnField('logDatabase', 'ClickHouse 日志库', S.dsn.logDatabase, 'newapi_logs'));
+  }
+  document.getElementById('dsnGrid').innerHTML = items.join('');
+  updateDsnPreview();
+}
+
+function updateDsnPreview() {
+  const type = resolveDsnDb();
+  const sql = buildSqlDsn();
+  const log = S.dsn.logMode === 'same' ? sql : S.dsn.logMode === 'clickhouse' ? buildClickhouseDsn() : '';
+  const lines = [];
+  if (sql) lines.push(`SQL_DSN（${type === 'postgres' ? 'PostgreSQL' : 'MySQL'}）：${sql}`);
+  else lines.push('SQL_DSN：请先填写外部数据库地址');
+  if (S.dsn.logMode === 'manual') lines.push('LOG_SQL_DSN：手动填写（不会覆盖）');
+  else if (log) lines.push(`LOG_SQL_DSN：${log}`);
+  else lines.push('LOG_SQL_DSN：请启用并填写外部 ClickHouse 地址');
+  const prev = document.getElementById('dsnPreview');
+  if (!prev) return;
+  prev.textContent = lines.join('\n');
+  prev.classList.toggle('empty', !sql);
+}
+
+function syncAutoDsn() {
+  const auto = !!S.dsn.auto;
+  const dbEnabled = dsnDbTypes().length > 0;
+  const sql = buildSqlDsn();
+  const log = S.dsn.logMode === 'same' ? sql : S.dsn.logMode === 'clickhouse' ? buildClickhouseDsn() : '';
+
+  if (auto) {
+    const prev = S.dsn.prev || {};
+    if (dbEnabled) {
+      if (sql) { S.env.SQL_DSN = sql; prev.sql = sql; }
+      else if (prev.sql && S.env.SQL_DSN === prev.sql) { delete S.env.SQL_DSN; delete prev.sql; }
+      if (S.dsn.logMode !== 'manual') {
+        if (log) { S.env.LOG_SQL_DSN = log; prev.log = log; }
+        else if (prev.log && S.env.LOG_SQL_DSN === prev.log) { delete S.env.LOG_SQL_DSN; delete prev.log; }
+      }
+      S.dsn.prev = prev;
+    } else {
+      if (prev.sql && S.env.SQL_DSN === prev.sql) delete S.env.SQL_DSN;
+      if (prev.log && S.env.LOG_SQL_DSN === prev.log && S.dsn.logMode !== 'manual') delete S.env.LOG_SQL_DSN;
+      delete S.dsn.prev;
+    }
+  }
+
+  const sqlRo = auto && dbEnabled && !!sql;
+  const logRo = auto && dbEnabled && S.dsn.logMode !== 'manual' && !!log;
+  const sqlEl = document.querySelector('input[data-v="SQL_DSN"]');
+  const logEl = document.querySelector('input[data-v="LOG_SQL_DSN"]');
+  if (sqlEl) {
+    const v = S.env.SQL_DSN || '';
+    if (sqlEl.value !== v) sqlEl.value = v;
+    sqlEl.readOnly = sqlRo;
+    sqlEl.title = sqlRo ? '由外部依赖自动生成' : '';
+  }
+  if (logEl) {
+    const v = S.env.LOG_SQL_DSN || '';
+    if (logEl.value !== v) logEl.value = v;
+    logEl.readOnly = logRo;
+    logEl.title = logRo ? '由外部依赖自动生成' : '';
+  }
+  setAutoHint('SQL_DSN', sqlRo);
+  setAutoHint('LOG_SQL_DSN', logRo);
+  updateDsnPreview();
+  saveState();
+}
+
+function setAutoHint(name, on) {
+  const row = document.querySelector(`.var-row[data-name="${name}"]`);
+  if (!row) return;
+  const desc = row.querySelector('.var-desc');
+  if (!desc) return;
+  if (!desc.dataset.base) desc.dataset.base = desc.textContent;
+  desc.textContent = on ? desc.dataset.base + '（由外部依赖自动生成）' : desc.dataset.base;
+  row.classList.toggle('auto-filled', on);
 }
 
 function renderGroups() {
@@ -805,6 +1078,86 @@ function genNamespace() {
     `${ind(2)}name: ${nsName()}`].join('\n') + '\n';
 }
 
+/* ---- 外部依赖 Service：IP -> Service + Endpoints；域名 -> ExternalName ---- */
+function extIsIP(host) {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':');
+}
+
+function enabledExternals() {
+  return EXTERNAL.filter(d => {
+    const c = S.ext[d.id];
+    return c && c.enabled && String(c.host || '').trim() !== '';
+  });
+}
+
+function genExternalServices() {
+  const app = appName(), ns = nsName();
+  const docs = [];
+  for (const d of enabledExternals()) {
+    const c = S.ext[d.id];
+    const name = String(c.name || d.name).trim() || d.name;
+    const host = String(c.host).trim();
+    const portName = String(c.portName || d.portName);
+    let ports = String(c.port).split(',').map(p => parseInt(p, 10)).filter(p => p > 0);
+    if (!ports.length) ports = [parseInt(d.port, 10)];
+    const labelLines = [
+      `${ind(2)}labels:`,
+      `${ind(4)}app.kubernetes.io/name: ${app}`,
+      `${ind(4)}app.kubernetes.io/component: ${name}`,
+    ];
+    const portLines = (withTarget) => ports.map((p, i) => [
+      `${ind(4)}- name: ${i === 0 ? portName : 'port-' + p}`,
+      `${ind(6)}port: ${p}`,
+      ...(withTarget ? [`${ind(6)}targetPort: ${p}`] : []),
+      `${ind(6)}protocol: TCP`,
+    ].join('\n')).join('\n');
+
+    if (extIsIP(host)) {
+      docs.push([
+        'apiVersion: v1', 'kind: Service',
+        'metadata:',
+        `${ind(2)}name: ${name}`,
+        `${ind(2)}namespace: ${ns}`,
+        ...labelLines,
+        'spec:',
+        `${ind(2)}type: ClusterIP`,
+        `${ind(2)}ports:`,
+        portLines(true),
+      ].join('\n'));
+      docs.push([
+        'apiVersion: v1', 'kind: Endpoints',
+        'metadata:',
+        `${ind(2)}name: ${name}`,
+        `${ind(2)}namespace: ${ns}`,
+        ...labelLines,
+        'subsets:',
+        `${ind(2)}- addresses:`,
+        `${ind(6)}- ip: ${yq(host)}`,
+        `${ind(4)}ports:`,
+        ports.map((p, i) => [
+          `${ind(6)}- name: ${i === 0 ? portName : 'port-' + p}`,
+          `${ind(8)}port: ${p}`,
+          `${ind(8)}protocol: TCP`,
+        ].join('\n')).join('\n'),
+      ].join('\n'));
+    } else {
+      docs.push([
+        'apiVersion: v1', 'kind: Service',
+        'metadata:',
+        `${ind(2)}name: ${name}`,
+        `${ind(2)}namespace: ${ns}`,
+        ...labelLines,
+        'spec:',
+        `${ind(2)}type: ExternalName`,
+        `${ind(2)}externalName: ${yq(host)}`,
+        `${ind(2)}ports:`,
+        portLines(false),
+      ].join('\n'));
+    }
+  }
+  return docs.join('\n---\n') + '\n';
+}
+
 function genIngress() {
   const app = appName(), ns = nsName(), host = (S.optional.ingHost || '').trim();
   const L = ['apiVersion: networking.k8s.io/v1', 'kind: Ingress', 'metadata:',
@@ -860,14 +1213,15 @@ function genHpa() {
 
 function genReadme(files) {
   const ns = nsName();
-  const hasSecret = files.some(f => f.name === '01-secret.yaml');
+  const manifests = files.filter(f => f.name.endsWith('.yaml'));
+  const secretFile = files.find(f => f.name.endsWith('secret.yaml'));
   const lines = [
     '# K8s 部署清单（由生成器导出）',
     '',
     '## 应用顺序',
     '',
     '```bash',
-    'kubectl apply -f ' + files.map(f => f.name).join(' \\\n  ') + ' -n ' + ns,
+    'kubectl apply -f ' + manifests.map(f => f.name).join(' \\\n  ') + ' -n ' + ns,
     '```',
     '',
     '## 说明',
@@ -877,8 +1231,16 @@ function genReadme(files) {
     '  可通过环境变量 `REQUIRED_ENV_VARS` 自定义清单，或设为空串禁用检测。',
     '- `SESSION_SECRET` 不能设置为默认值 `random_string`，否则拒绝启动。',
   ];
-  if (hasSecret) lines.push('- 敏感变量已写入 `01-secret.yaml`，Deployment 通过 `secretKeyRef` 引用；请勿将该文件提交到代码仓库。');
+  if (secretFile) lines.push('- 敏感变量已写入 `' + secretFile.name + '`，Deployment 通过 `secretKeyRef` 引用；请勿将该文件提交到代码仓库。');
   else lines.push('- 敏感变量以明文写在 Deployment 的 `env` 中，建议生产环境改用 Secret（勾选生成器中的选项）。');
+  if (files.some(f => f.name.endsWith('external-services.yaml'))) {
+    lines.push('- 集群外依赖（数据库 / 缓存等）由 `external-services.yaml` 提供：IP 地址生成 `Service + Endpoints`，域名生成 `ExternalName` Service；');
+    lines.push('  Pod 内直接用服务名访问，例如 `postgres.' + ns + '.svc.cluster.local:5432`' +
+      (S.dsn.auto && buildSqlDsn() ? '，`SQL_DSN` 已自动使用该地址。' : '，可写入 `SQL_DSN`。'));
+  }
+  if (S.dsn.auto && buildSqlDsn()) {
+    lines.push('- `SQL_DSN` / `LOG_SQL_DSN` 已根据外部数据库地址自动生成（含账号密码，注意保密）；如需手动指定，可取消「自动写入 SQL_DSN / LOG_SQL_DSN」。');
+  }
   if (S.toggles.hpa) lines.push('- 已启用 HPA，Deployment 副本数由 HPA 自动管理。');
   lines.push('', '- 健康检查路径：`GET /api/status`。');
   return lines.join('\n') + '\n';
@@ -892,6 +1254,7 @@ function orderedFiles() {
   if (S.toggles.nsObj) push('namespace.yaml', genNamespace);
   const sec = S.toggles.secretMode ? genSecret() : null;
   if (sec) push('secret.yaml', () => sec);
+  if (enabledExternals().length) push('external-services.yaml', genExternalServices);
   push('deployment.yaml', genDeployment);
   push('service.yaml', genService);
   if (S.toggles.ing) push('ingress.yaml', genIngress);
@@ -918,6 +1281,7 @@ function highlight(y) {
 /* ================= 预览与统计 ================= */
 let curIdx = 0;
 function update() {
+  syncAutoDsn();
   const files = orderedFiles();
   curIdx = Math.min(curIdx, files.length - 1);
   const tabs = document.getElementById('tabs');
@@ -1103,6 +1467,30 @@ function bindEvents() {
     S.env[k] = e.target.value;
     saveState(); update();
   });
+  const extGrid = document.getElementById('externalGrid');
+  const onExt = e => {
+    const id = e.target.dataset.x, f = e.target.dataset.xf;
+    if (!id || !f || !S.ext[id]) return;
+    S.ext[id][f] = f === 'enabled' ? e.target.checked : e.target.value;
+    if (f === 'enabled') {
+      const row = e.target.closest('.ext-row');
+      if (row) row.classList.toggle('off', !e.target.checked);
+    }
+    saveState(); renderDsn(); update();
+  };
+  extGrid.addEventListener('input', onExt);
+  extGrid.addEventListener('change', onExt);
+  const dsnBox = document.getElementById('dsnBox');
+  const onDsn = e => {
+    const k = e.target.dataset.d;
+    if (!k) return;
+    S.dsn[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    saveState();
+    if (e.type === 'change') renderDsn();
+    update();
+  };
+  dsnBox.addEventListener('input', onDsn);
+  dsnBox.addEventListener('change', onDsn);
   document.getElementById('searchInput').addEventListener('input', applyFilter);
   document.getElementById('onlyFilled').addEventListener('change', applyFilter);
 
