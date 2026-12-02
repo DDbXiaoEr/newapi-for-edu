@@ -17,13 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-export const GROUP_FILTER_ATTRIBUTES = [
-  { value: 'uid', labelKey: 'Username' },
-  { value: 'mail', labelKey: 'Email' },
-  { value: 'cn', labelKey: 'Display Name' },
-  { value: 'dn', labelKey: 'DN' },
-] as const
-
 export type GroupAssignmentRule = {
   attribute: string
   pattern: string

@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Plus, Trash2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useId } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,10 +33,7 @@ import {
 import { getGroups } from '@/features/users/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import {
-  GROUP_FILTER_ATTRIBUTES,
-  type GroupAssignmentEditorValue,
-} from './group-assignment-rules'
+import type { GroupAssignmentEditorValue } from './group-assignment-rules'
 
 type GroupAssignmentRulesEditorProps = {
   value: GroupAssignmentEditorValue
@@ -46,6 +44,7 @@ export function GroupAssignmentRulesEditor(
   props: GroupAssignmentRulesEditorProps
 ) {
   const { t } = useTranslation()
+  const attributeInputId = useId()
   const groupsQuery = useQuery({
     queryKey: ['system-groups'],
     queryFn: async () => requireServerSuccess(await getGroups()),
@@ -69,25 +68,21 @@ export function GroupAssignmentRulesEditor(
   return (
     <div className='space-y-3'>
       <div className='space-y-1.5'>
-        <p className='text-sm font-medium'>{t('Filter attribute')}</p>
-        <Select
-          value={props.value.attribute || 'uid'}
-          onValueChange={(attribute) => {
-            if (!attribute) return
-            props.onChange({ ...props.value, attribute })
-          }}
+        <label
+          htmlFor={attributeInputId}
+          className='block text-sm font-medium'
         >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {GROUP_FILTER_ATTRIBUTES.map((attribute) => (
-              <SelectItem key={attribute.value} value={attribute.value}>
-                {t(attribute.labelKey)} ({attribute.value})
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          {t('Filter attribute')}
+        </label>
+        <Input
+          id={attributeInputId}
+          value={props.value.attribute}
+          placeholder='uid'
+          autoComplete='off'
+          onChange={(event) => {
+            props.onChange({ ...props.value, attribute: event.target.value })
+          }}
+        />
         <p className='text-muted-foreground text-xs'>
           {t(
             'All conditions share this attribute. The first matching regex assigns the group.'
