@@ -73,6 +73,11 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
     : `${remainingDescription}; ${usageDescription}`
 
   const dailyQuotaLimit = props.apiKey.daily_quota_limit ?? 0
+  const dailyUsed = props.apiKey.daily_used_quota ?? 0
+  let dailyRemaining = Math.max(0, dailyQuotaLimit - dailyUsed)
+  if (!props.apiKey.unlimited_quota) {
+    dailyRemaining = Math.min(dailyRemaining, Math.max(0, remaining))
+  }
   const details = []
   if (!props.apiKey.unlimited_quota) {
     details.push({ label: t('Remaining'), value: formattedRemaining })
@@ -85,9 +90,11 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
     })
     details.push({
       label: t('Daily used'),
-      value: formatQuotaWithCurrency(props.apiKey.daily_used_quota ?? 0, {
-        showSymbol: false,
-      }),
+      value: formatQuotaWithCurrency(dailyUsed, { showSymbol: false }),
+    })
+    details.push({
+      label: t('Daily remaining'),
+      value: formatQuotaWithCurrency(dailyRemaining, { showSymbol: false }),
     })
   }
   if (!props.apiKey.unlimited_quota) {

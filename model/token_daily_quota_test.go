@@ -68,6 +68,61 @@ func TestReserveUnlimitedTokenStillHonorsDailyQuota(t *testing.T) {
 	assert.Equal(t, -2, reloaded.RemainQuota, "unlimited tokens may overdraw the total balance")
 }
 
+func TestDailyQuotaCappedByRemainingTotalWithoutRedis(t *testing.T) {
+	truncateTables(t)
+	resetBatchUpdateTestState(t)
+
+	token := createReserveTestToken(t, 30)
+	require.NoError(t, DB.Model(&Token{}).Where("id = ?", token.Id).Update("daily_quota_limit", 100).Error)
+
+	reserved, err := TryReserveTokenQuota(token.Id, token.Key, 40, false)
+	assert.ErrorIs(t, err, ErrTokenDailyQuotaExceeded)
+	assert.False(t, reserved)
+
+	reserved, err = TryReserveTokenQuota(token.Id, token.Key, 20, false)
+	require.NoError(t, err)
+	require.True(t, reserved)
+
+	reloaded := getTokenFromDB(t, token.Id)
+	assert.Equal(t, 10, reloaded.RemainQuota)
+	assert.Equal(t, 20, reloaded.DailyUsedQuota)
+	assert.Equal(t, 10, reloaded.GetDailyQuotaRemaining())
+}
+
+func TestDailyQuotaCappedByRemainingTotalWithRedis(t *testing.T) {
+	truncateTables(t)
+	resetBatchUpdateTestState(t)
+	useUserCacheMiniRedis(t)
+
+	token := createReserveTestToken(t, 30)
+	require.NoError(t, DB.Model(&Token{}).Where("id = ?", token.Id).Update("daily_quota_limit", 100).Error)
+	_, err := GetTokenByKey(token.Key, true)
+	require.NoError(t, err)
+
+	reserved, err := TryReserveTokenQuota(token.Id, token.Key, 40, false)
+	assert.ErrorIs(t, err, ErrTokenDailyQuotaExceeded)
+	assert.False(t, reserved)
+
+	reserved, err = TryReserveTokenQuota(token.Id, token.Key, 20, false)
+	require.NoError(t, err)
+	require.True(t, reserved)
+
+	cached, err := cacheGetTokenByKey(token.Key)
+	require.NoError(t, err)
+	assert.Equal(t, 10, cached.RemainQuota)
+	assert.Equal(t, 20, cached.DailyUsedQuota)
+	assert.Equal(t, 10, cached.GetDailyQuotaRemaining())
+}
+
+func TestGetDailyQuotaRemainingIgnoresTotalCapForUnlimitedToken(t *testing.T) {
+	token := Token{
+		UnlimitedQuota:  true,
+		DailyQuotaLimit: 100,
+		DailyUsedQuota:  20,
+	}
+	assert.Equal(t, 80, token.GetDailyQuotaRemaining())
+}
+
 func TestReserveTokenDailyQuotaWithRedis(t *testing.T) {
 	truncateTables(t)
 	resetBatchUpdateTestState(t)

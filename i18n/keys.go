@@ -50,22 +50,23 @@ const (
 
 // Token related messages
 const (
-	MsgTokenNameTooLong          = "token.name_too_long"
-	MsgTokenQuotaNegative        = "token.quota_negative"
-	MsgTokenQuotaExceedMax       = "token.quota_exceed_max"
-	MsgTokenGenerateFailed       = "token.generate_failed"
-	MsgTokenGetInfoFailed        = "token.get_info_failed"
-	MsgTokenExpiredCannotEnable  = "token.expired_cannot_enable"
-	MsgTokenExhaustedCannotEable = "token.exhausted_cannot_enable"
-	MsgTokenInvalid              = "token.invalid"
-	MsgTokenNotProvided          = "token.not_provided"
-	MsgTokenExpired              = "token.expired"
-	MsgTokenExhausted            = "token.exhausted"
-	MsgTokenStatusUnavailable    = "token.status_unavailable"
-	MsgTokenDbError              = "token.db_error"
-	MsgTokenAutoGroupsTooMany    = "token.auto_groups_too_many"
-	MsgTokenAutoGroupsDuplicate  = "token.auto_groups_duplicate"
-	MsgTokenAutoGroupsInvalid    = "token.auto_groups_invalid"
+	MsgTokenNameTooLong           = "token.name_too_long"
+	MsgTokenQuotaNegative         = "token.quota_negative"
+	MsgTokenQuotaExceedMax        = "token.quota_exceed_max"
+	MsgTokenDailyQuotaExceedTotal = "token.daily_quota_exceed_total"
+	MsgTokenGenerateFailed        = "token.generate_failed"
+	MsgTokenGetInfoFailed         = "token.get_info_failed"
+	MsgTokenExpiredCannotEnable   = "token.expired_cannot_enable"
+	MsgTokenExhaustedCannotEable  = "token.exhausted_cannot_enable"
+	MsgTokenInvalid               = "token.invalid"
+	MsgTokenNotProvided           = "token.not_provided"
+	MsgTokenExpired               = "token.expired"
+	MsgTokenExhausted             = "token.exhausted"
+	MsgTokenStatusUnavailable     = "token.status_unavailable"
+	MsgTokenDbError               = "token.db_error"
+	MsgTokenAutoGroupsTooMany     = "token.auto_groups_too_many"
+	MsgTokenAutoGroupsDuplicate   = "token.auto_groups_duplicate"
+	MsgTokenAutoGroupsInvalid     = "token.auto_groups_invalid"
 )
 
 // Redemption related messages
@@ -366,7 +367,7 @@ const (
 	MsgCustomOAuthHasBindings       = "custom_oauth.has_bindings"
 	MsgCustomOAuthBindingNotFound   = "custom_oauth.binding_not_found"
 	MsgCustomOAuthProviderIdInvalid = "custom_oauth.provider_id_field_invalid"
-	MsgUserDefaultTokenName = "user.default_token_name"
+	MsgUserDefaultTokenName         = "user.default_token_name"
 
 	MsgEmailVerificationSubject  = "email.verification.subject"
 	MsgEmailVerificationGreeting = "email.verification.greeting"

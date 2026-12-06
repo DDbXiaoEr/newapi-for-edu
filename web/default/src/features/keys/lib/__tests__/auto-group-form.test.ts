@@ -205,6 +205,45 @@ describe('API key daily quota form mapping', () => {
     expect(transformFormDataToPayload(defaults).daily_quota_limit).toBe(0)
   })
 
+  test('rejects a daily limit above used plus remaining quota', () => {
+    const defaults = transformApiKeyToFormDefaults({
+      ...baseApiKey,
+      unlimited_quota: false,
+      remain_quota: 50_000_000,
+      used_quota: 50_000_000,
+      daily_quota_limit: 200_000_000,
+    })
+
+    const result = getApiKeyFormSchema(t).safeParse({
+      ...defaults,
+      name: 'daily-over-total',
+    })
+
+    expect(result.success).toBe(false)
+    if (result.success) return
+    expect(result.error.issues[0]?.path).toEqual(['daily_quota_limit_dollars'])
+    expect(result.error.issues[0]?.message).toBe(
+      'Daily quota cannot exceed the total quota'
+    )
+  })
+
+  test('allows a daily limit above remaining as long as it fits used plus remaining', () => {
+    const defaults = transformApiKeyToFormDefaults({
+      ...baseApiKey,
+      unlimited_quota: false,
+      remain_quota: 30_000_000,
+      used_quota: 70_000_000,
+      daily_quota_limit: 100_000_000,
+    })
+
+    const result = getApiKeyFormSchema(t).safeParse({
+      ...defaults,
+      name: 'daily-above-remaining',
+    })
+
+    expect(result.success).toBe(true)
+  })
+
   test('rejects a negative daily limit', () => {
     const result = getApiKeyFormSchema(t).safeParse({
       ...getApiKeyFormDefaultValues(true),

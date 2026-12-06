@@ -36,6 +36,7 @@ export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
     .object({
       name: z.string().min(1, t('Please enter a name')),
       remain_quota_dollars: z.number().optional(),
+      used_quota_dollars: z.number().optional(),
       daily_quota_limit_dollars: z.number().optional(),
       expired_time: z.date().optional(),
       unlimited_quota: z.boolean(),
@@ -97,6 +98,21 @@ export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
         return
       }
 
+      if (data.daily_quota_limit_dollars !== undefined) {
+        const totalQuota =
+          parseQuotaFromDollars(data.remain_quota_dollars || 0) +
+          parseQuotaFromDollars(data.used_quota_dollars || 0)
+        if (
+          parseQuotaFromDollars(data.daily_quota_limit_dollars) > totalQuota
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['daily_quota_limit_dollars'],
+            message: t('Daily quota cannot exceed the total quota'),
+          })
+        }
+      }
+
       if (
         data.remain_quota_dollars === undefined ||
         data.remain_quota_dollars < 0
@@ -119,6 +135,7 @@ export type ApiKeyFormValues = z.infer<ReturnType<typeof getApiKeyFormSchema>>
 export const API_KEY_FORM_DEFAULT_VALUES: ApiKeyFormValues = {
   name: '',
   remain_quota_dollars: 10,
+  used_quota_dollars: 0,
   daily_quota_limit_dollars: 0,
   expired_time: undefined,
   unlimited_quota: true,
@@ -200,6 +217,7 @@ export function transformApiKeyToFormDefaults(
     remain_quota_dollars: apiKey.unlimited_quota
       ? 0
       : quotaUnitsToDollars(apiKey.remain_quota),
+    used_quota_dollars: quotaUnitsToDollars(apiKey.used_quota),
     daily_quota_limit_dollars: quotaUnitsToDollars(
       apiKey.daily_quota_limit ?? 0
     ),

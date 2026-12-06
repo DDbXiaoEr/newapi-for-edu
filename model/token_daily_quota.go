@@ -24,6 +24,24 @@ func currentTokenDailyQuotaDayStart() int64 {
 	return TokenDailyQuotaDayStart(time.Now())
 }
 
+// GetDailyQuotaRemaining returns how much this token may still consume today.
+// A limited total quota caps the daily budget, so when the remaining total is
+// smaller than the configured daily limit the remaining total becomes today's
+// available quota.
+func (token *Token) GetDailyQuotaRemaining() int {
+	if token.DailyQuotaLimit <= 0 {
+		return 0
+	}
+	remaining := token.DailyQuotaLimit - token.DailyUsedQuota
+	if !token.UnlimitedQuota && remaining > token.RemainQuota {
+		remaining = token.RemainQuota
+	}
+	if remaining < 0 {
+		remaining = 0
+	}
+	return remaining
+}
+
 // normalizeDailyQuota rolls an in-memory token snapshot onto the current local
 // day without touching storage. Readers use it so a cached token cannot expose
 // yesterday's usage after midnight.
@@ -56,18 +74,28 @@ func ResetStaleTokenDailyQuota() (int64, error) {
 // tokenDailyQuotaWouldExceed reports whether the token's current daily bucket
 // plus quota would exceed its configured daily limit. It is used only on the
 // database fallback path after a conditional update was rejected.
-func tokenDailyQuotaWouldExceed(id int, quota int) (bool, error) {
+func tokenDailyQuotaWouldExceed(id int, quota int, unlimited bool) (bool, error) {
 	var token Token
-	err := DB.Select("daily_quota_limit", "daily_used_quota", "daily_quota_reset_time").
+	err := DB.Select("daily_quota_limit", "daily_used_quota", "daily_quota_reset_time", "remain_quota").
 		First(&token, id).Error
 	if err != nil {
 		return false, err
+	}
+	if token.DailyQuotaLimit <= 0 {
+		return false, nil
 	}
 	used := token.DailyUsedQuota
 	if token.DailyQuotaResetTime < currentTokenDailyQuotaDayStart() {
 		used = 0
 	}
-	return token.DailyQuotaLimit > 0 && used+quota > token.DailyQuotaLimit, nil
+	effectiveLimit := token.DailyQuotaLimit
+	if !unlimited {
+		available := token.RemainQuota + used
+		if available < effectiveLimit {
+			effectiveLimit = available
+		}
+	}
+	return used+quota > effectiveLimit, nil
 }
 
 // tokenDailyQuotaDBUpdates builds the column expressions shared by the

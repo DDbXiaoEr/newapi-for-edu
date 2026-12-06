@@ -55,11 +55,19 @@ if resetAt == nil or resetAt < todayStart then
 end
 local dailyLimit = tonumber(redis.call('HGET', KEYS[1], 'DailyQuotaLimit') or '0') or 0
 local dailyUsed = tonumber(redis.call('HGET', KEYS[1], 'DailyUsedQuota') or '0') or 0
+local remain = nil
+if ARGV[5] ~= 'true' then
+  remain = tonumber(redis.call('HGET', KEYS[1], 'RemainQuota'))
+  -- The daily budget can never exceed what is left in the total quota. When
+  -- the remaining balance is lower, today's quota is effectively that balance.
+  if remain ~= nil and dailyLimit > 0 and remain + dailyUsed < dailyLimit then
+    dailyLimit = remain + dailyUsed
+  end
+end
 if dailyLimit > 0 and dailyUsed + amount > dailyLimit then
   return -2
 end
 if ARGV[5] ~= 'true' then
-  local remain = tonumber(redis.call('HGET', KEYS[1], 'RemainQuota'))
   if remain == nil or remain < amount then
     return 0
   end
@@ -195,7 +203,7 @@ func reserveTokenQuotaDB(id int, quota int, unlimited bool) (bool, error) {
 	if result.RowsAffected == 1 {
 		return true, nil
 	}
-	exceeded, err := tokenDailyQuotaWouldExceed(id, quota)
+	exceeded, err := tokenDailyQuotaWouldExceed(id, quota, unlimited)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return false, nil

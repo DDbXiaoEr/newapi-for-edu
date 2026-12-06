@@ -600,6 +600,75 @@ func TestTokenAllowUserQuotaQueryOnCreateAndUpdate(t *testing.T) {
 	}
 }
 
+func TestTokenDailyQuotaCannotExceedTotalQuota(t *testing.T) {
+	t.Run("create rejects a daily quota above the initial total", func(t *testing.T) {
+		setupTokenControllerTestDB(t)
+		body := map[string]any{
+			"name":              "daily-too-large",
+			"expired_time":      -1,
+			"unlimited_quota":   false,
+			"remain_quota":      100,
+			"daily_quota_limit": 101,
+		}
+		ctx, recorder := newAuthenticatedContext(t, http.MethodPost, "/api/token/", body, 1)
+		AddToken(ctx)
+		response := decodeAPIResponse(t, recorder)
+		assert.False(t, response.Success)
+	})
+
+	t.Run("create allows a daily quota equal to the initial total", func(t *testing.T) {
+		db := setupTokenControllerTestDB(t)
+		body := map[string]any{
+			"name":              "daily-at-total",
+			"expired_time":      -1,
+			"unlimited_quota":   false,
+			"remain_quota":      100,
+			"daily_quota_limit": 100,
+		}
+		ctx, recorder := newAuthenticatedContext(t, http.MethodPost, "/api/token/", body, 1)
+		AddToken(ctx)
+		response := decodeAPIResponse(t, recorder)
+		require.True(t, response.Success, response.Message)
+
+		var saved model.Token
+		require.NoError(t, db.Where("name = ?", "daily-at-total").First(&saved).Error)
+		assert.Equal(t, 100, saved.DailyQuotaLimit)
+	})
+
+	t.Run("update compares the daily quota with used plus remaining", func(t *testing.T) {
+		db := setupTokenControllerTestDB(t)
+		token := seedToken(t, db, 1, "daily-update", "daily-update-key")
+		require.NoError(t, db.Model(token).Updates(map[string]any{
+			"unlimited_quota":   false,
+			"remain_quota":      50,
+			"used_quota":        50,
+			"daily_quota_limit": 10,
+		}).Error)
+
+		body := map[string]any{
+			"id":                token.Id,
+			"name":              token.Name,
+			"expired_time":      -1,
+			"unlimited_quota":   false,
+			"remain_quota":      50,
+			"daily_quota_limit": 101,
+		}
+		ctx, recorder := newAuthenticatedContext(t, http.MethodPut, "/api/token/", body, 1)
+		UpdateToken(ctx)
+		assert.False(t, decodeAPIResponse(t, recorder).Success)
+
+		body["daily_quota_limit"] = 100
+		ctx, recorder = newAuthenticatedContext(t, http.MethodPut, "/api/token/", body, 1)
+		UpdateToken(ctx)
+		response := decodeAPIResponse(t, recorder)
+		require.True(t, response.Success, response.Message)
+
+		var saved model.Token
+		require.NoError(t, db.First(&saved, token.Id).Error)
+		assert.Equal(t, 100, saved.DailyQuotaLimit)
+	})
+}
+
 func TestGetTokenUsageFollowsTheUserQuotaSwitchAndIPWhitelist(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
@@ -652,7 +721,7 @@ func TestGetTokenUsageFollowsTheUserQuotaSwitchAndIPWhitelist(t *testing.T) {
 			}
 			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
 			require.True(t, response.Code, recorder.Body.String())
-			fields := []string{"expires_at", "model_limits", "model_limits_enabled", "name", "object", "total_available", "total_granted", "total_used", "unlimited_quota"}
+			fields := []string{"daily_quota_limit", "daily_quota_remaining", "daily_quota_reset_time", "daily_used_quota", "expires_at", "model_limits", "model_limits_enabled", "name", "object", "total_available", "total_granted", "total_used", "unlimited_quota"}
 			if tc.wantUserQuota {
 				fields = append(fields, "user_quota")
 			}

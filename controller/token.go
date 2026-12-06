@@ -229,6 +229,7 @@ func GetTokenUsage(c *gin.Context) {
 		"unlimited_quota":        token.UnlimitedQuota,
 		"daily_quota_limit":      token.DailyQuotaLimit,
 		"daily_used_quota":       token.DailyUsedQuota,
+		"daily_quota_remaining":  token.GetDailyQuotaRemaining(),
 		"daily_quota_reset_time": token.DailyQuotaResetTime,
 		"model_limits":           token.GetModelLimitsMap(),
 		"model_limits_enabled":   token.ModelLimitsEnabled,
@@ -291,6 +292,10 @@ func AddToken(c *gin.Context) {
 	}
 	if maxQuotaValue := maxTokenQuota(); token.DailyQuotaLimit > maxQuotaValue {
 		common.ApiErrorI18n(c, i18n.MsgTokenQuotaExceedMax, map[string]any{"Max": maxQuotaValue})
+		return
+	}
+	if !token.UnlimitedQuota && token.DailyQuotaLimit > token.RemainQuota {
+		common.ApiErrorI18n(c, i18n.MsgTokenDailyQuotaExceedTotal)
 		return
 	}
 	// 检查用户令牌数量是否已达上限
@@ -414,6 +419,10 @@ func UpdateToken(c *gin.Context) {
 	cleanToken, err := model.GetTokenByIds(token.Id, userId)
 	if err != nil {
 		common.ApiError(c, err)
+		return
+	}
+	if statusOnly == "" && !token.UnlimitedQuota && token.DailyQuotaLimit > cleanToken.UsedQuota+token.RemainQuota {
+		common.ApiErrorI18n(c, i18n.MsgTokenDailyQuotaExceedTotal)
 		return
 	}
 	params["name"] = cleanToken.Name
