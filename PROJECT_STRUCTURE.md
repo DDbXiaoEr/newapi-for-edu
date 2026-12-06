@@ -488,6 +488,8 @@ newapi_2_-edu/
 │   ├── token.go
 │   ├── token_auto_groups_cache_test.go
 │   ├── token_cache.go
+│   ├── token_daily_quota.go
+│   ├── token_daily_quota_test.go
 │   ├── token_migration.go
 │   ├── token_migration_test.go
 │   ├── topup.go
@@ -1256,6 +1258,7 @@ newapi_2_-edu/
 │   ├── tiered_settle.go
 │   ├── tiered_settle_test.go
 │   ├── token_counter.go
+│   ├── token_daily_quota_reset_task.go
 │   ├── twofa.go
 │   ├── usage_helpr.go
 │   ├── user_notify.go

@@ -15,6 +15,8 @@ func (token Token) cacheMAC() (string, error) {
 	token.RemainQuota = 0
 	token.UsedQuota = 0
 	token.AccessedTime = 0
+	token.DailyUsedQuota = 0
+	token.DailyQuotaResetTime = 0
 	if token.AllowIps != nil && *token.AllowIps == "" {
 		token.AllowIps = nil
 	}
@@ -108,8 +110,18 @@ redis.call('HSET', KEYS[1],
   'CreatedTime', ARGV[5], 'ExpiredTime', ARGV[7],
   'UnlimitedQuota', ARGV[8], 'ModelLimitsEnabled', ARGV[9], 'ModelLimits', ARGV[10],
   'AllowIps', ARGV[11], 'Group', ARGV[12], 'CrossGroupRetry', ARGV[13],
-  'AutoGroups', ARGV[14], 'AllowUserQuotaQuery', ARGV[17],
+  'AutoGroups', ARGV[14], 'AllowUserQuotaQuery', ARGV[17], 'DailyQuotaLimit', ARGV[23],
   'CacheExpiresAt', ARGV[19], 'CacheMAC', ARGV[20])
+local todayStart = tonumber(ARGV[26])
+local cachedResetAt = tonumber(redis.call('HGET', KEYS[1], 'DailyQuotaResetTime') or '0')
+local cachedDailyUsed = tonumber(redis.call('HGET', KEYS[1], 'DailyUsedQuota') or '-1')
+if cachedResetAt == nil or cachedResetAt < todayStart or cachedDailyUsed == nil then
+  local snapshotUsed = tonumber(ARGV[24]) or 0
+  if (tonumber(ARGV[25]) or 0) < todayStart then
+    snapshotUsed = 0
+  end
+  redis.call('HSET', KEYS[1], 'DailyQuotaResetTime', todayStart, 'DailyUsedQuota', snapshotUsed)
+end
 for _, counter in ipairs({{'AccessedTime', ARGV[6]}, {'RemainQuota', ARGV[15]}, {'UsedQuota', ARGV[16]}}) do
   if not string.match(redis.call('HGET', KEYS[1], counter[1]) or '', '^-?%d+$') then
     redis.call('HSET', KEYS[1], counter[1], counter[2])
@@ -132,6 +144,8 @@ return 1`
 		strconv.FormatBool(token.AllowUserQuotaQuery),
 		tokenCacheTTLSeconds(),
 		token.CacheExpiresAt, mac, strconv.FormatBool(repair), existing.CacheMAC,
+		token.DailyQuotaLimit, token.DailyUsedQuota, token.DailyQuotaResetTime,
+		currentTokenDailyQuotaDayStart(),
 	).Int()
 }
 
@@ -152,5 +166,6 @@ func cacheGetTokenByKey(key string) (*Token, error) {
 	if err != nil || !validAuthCacheMAC(mac, token.CacheMAC, token.CacheExpiresAt) {
 		return nil, fmt.Errorf("token cache integrity check failed")
 	}
+	token.normalizeDailyQuota(currentTokenDailyQuotaDayStart())
 	return &token, nil
 }

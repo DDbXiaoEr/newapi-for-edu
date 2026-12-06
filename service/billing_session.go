@@ -321,6 +321,10 @@ func (s *BillingSession) shouldTrust(c *gin.Context) bool {
 	if s.relayInfo.ForcePreConsume {
 		return false
 	}
+	// 配置了单日限额的令牌必须预扣，否则信任旁路会跳过每日额度检查。
+	if s.relayInfo.TokenDailyQuotaLimit > 0 {
+		return false
+	}
 
 	trustQuota := operation_setting.GetQuotaSetting().TrustQuotaUSD * common.QuotaPerUnit
 	if trustQuota <= 0 || math.IsNaN(trustQuota) || math.IsInf(trustQuota, 0) {

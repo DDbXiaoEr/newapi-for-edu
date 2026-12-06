@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
 	"gorm.io/gorm"
@@ -15,6 +16,7 @@ const (
 	cacheQuotaInsufficient cacheQuotaResult = iota
 	cacheQuotaOK
 	cacheQuotaMiss
+	cacheQuotaDailyExceeded
 )
 
 const userQuotaReserveScript = `
@@ -45,12 +47,26 @@ if tonumber(redis.call('HGET', KEYS[1], 'Id') or '0') ~= tonumber(ARGV[2])
   or redis.call('HEXISTS', KEYS[1], 'UsedQuota') == 0 then
   return -1
 end
-local remain = tonumber(redis.call('HGET', KEYS[1], 'RemainQuota'))
-if remain == nil or remain < tonumber(ARGV[1]) then
-  return 0
+local amount = tonumber(ARGV[1])
+local todayStart = tonumber(ARGV[4])
+local resetAt = tonumber(redis.call('HGET', KEYS[1], 'DailyQuotaResetTime') or '0')
+if resetAt == nil or resetAt < todayStart then
+  redis.call('HSET', KEYS[1], 'DailyQuotaResetTime', todayStart, 'DailyUsedQuota', 0)
 end
-redis.call('HINCRBY', KEYS[1], 'RemainQuota', -tonumber(ARGV[1]))
-redis.call('HINCRBY', KEYS[1], 'UsedQuota', tonumber(ARGV[1]))
+local dailyLimit = tonumber(redis.call('HGET', KEYS[1], 'DailyQuotaLimit') or '0') or 0
+local dailyUsed = tonumber(redis.call('HGET', KEYS[1], 'DailyUsedQuota') or '0') or 0
+if dailyLimit > 0 and dailyUsed + amount > dailyLimit then
+  return -2
+end
+if ARGV[5] ~= 'true' then
+  local remain = tonumber(redis.call('HGET', KEYS[1], 'RemainQuota'))
+  if remain == nil or remain < amount then
+    return 0
+  end
+end
+redis.call('HINCRBY', KEYS[1], 'RemainQuota', -amount)
+redis.call('HINCRBY', KEYS[1], 'UsedQuota', amount)
+redis.call('HINCRBY', KEYS[1], 'DailyUsedQuota', amount)
 redis.call('HSET', KEYS[1], 'AccessedTime', ARGV[3])
 return 1`
 
@@ -60,8 +76,18 @@ if tonumber(redis.call('HGET', KEYS[1], 'Id') or '0') ~= tonumber(ARGV[2])
   or redis.call('HEXISTS', KEYS[1], 'UsedQuota') == 0 then
   return -1
 end
-redis.call('HINCRBY', KEYS[1], 'RemainQuota', tonumber(ARGV[1]))
-redis.call('HINCRBY', KEYS[1], 'UsedQuota', -tonumber(ARGV[1]))
+local delta = tonumber(ARGV[1])
+local todayStart = tonumber(ARGV[4])
+local resetAt = tonumber(redis.call('HGET', KEYS[1], 'DailyQuotaResetTime') or '0')
+if resetAt == nil or resetAt < todayStart then
+  redis.call('HSET', KEYS[1], 'DailyQuotaResetTime', todayStart, 'DailyUsedQuota', 0)
+end
+redis.call('HINCRBY', KEYS[1], 'RemainQuota', delta)
+redis.call('HINCRBY', KEYS[1], 'UsedQuota', -delta)
+local dailyUsed = tonumber(redis.call('HINCRBY', KEYS[1], 'DailyUsedQuota', -delta))
+if dailyUsed ~= nil and dailyUsed < 0 then
+  redis.call('HSET', KEYS[1], 'DailyUsedQuota', 0)
+end
 redis.call('HSET', KEYS[1], 'AccessedTime', ARGV[3])
 return 1`
 
@@ -74,6 +100,8 @@ func quotaResultFromLua(result int, err error) (cacheQuotaResult, error) {
 		return cacheQuotaOK, nil
 	case 0:
 		return cacheQuotaInsufficient, nil
+	case -2:
+		return cacheQuotaDailyExceeded, nil
 	default:
 		return cacheQuotaMiss, nil
 	}
@@ -91,15 +119,17 @@ func cacheApplyUserQuotaDelta(userID int, delta int64) (cacheQuotaResult, error)
 	return quotaResultFromLua(result, err)
 }
 
-func cacheTryReserveTokenQuota(id int, key string, amount int64) (cacheQuotaResult, error) {
+func cacheTryReserveTokenQuota(id int, key string, amount int64, unlimited bool) (cacheQuotaResult, error) {
 	result, err := common.RDB.Eval(context.Background(), tokenQuotaReserveScript,
-		[]string{getTokenCacheKey(key)}, amount, id, common.GetTimestamp()).Int()
+		[]string{getTokenCacheKey(key)}, amount, id, common.GetTimestamp(),
+		currentTokenDailyQuotaDayStart(), strconv.FormatBool(unlimited)).Int()
 	return quotaResultFromLua(result, err)
 }
 
 func cacheApplyTokenQuotaDelta(id int, key string, delta int64) (cacheQuotaResult, error) {
 	result, err := common.RDB.Eval(context.Background(), tokenQuotaDeltaScript,
-		[]string{getTokenCacheKey(key)}, delta, id, common.GetTimestamp()).Int()
+		[]string{getTokenCacheKey(key)}, delta, id, common.GetTimestamp(),
+		currentTokenDailyQuotaDayStart()).Int()
 	return quotaResultFromLua(result, err)
 }
 
@@ -125,13 +155,11 @@ func persistTokenQuotaDelta(id int, delta int) error {
 		addNewRecord(BatchUpdateTypeTokenQuota, id, delta)
 		return nil
 	}
-	result := DB.Model(&Token{}).Where("id = ?", id).Updates(
-		map[string]any{
-			"remain_quota":  gorm.Expr("remain_quota + ?", delta),
-			"used_quota":    gorm.Expr("used_quota - ?", delta),
-			"accessed_time": common.GetTimestamp(),
-		},
-	)
+	updates := tokenDailyQuotaDBUpdates(currentTokenDailyQuotaDayStart(), -delta)
+	updates["remain_quota"] = gorm.Expr("remain_quota + ?", delta)
+	updates["used_quota"] = gorm.Expr("used_quota - ?", delta)
+	updates["accessed_time"] = common.GetTimestamp()
+	result := DB.Model(&Token{}).Where("id = ?", id).Updates(updates)
 	if result.Error != nil {
 		return result.Error
 	}
@@ -148,15 +176,36 @@ func reserveUserQuotaDB(id int, quota int) (bool, error) {
 	return result.RowsAffected == 1, result.Error
 }
 
-func reserveTokenQuotaDB(id int, quota int) (bool, error) {
-	result := DB.Model(&Token{}).
-		Where("id = ? AND remain_quota >= ?", id, quota).
-		Updates(map[string]any{
-			"remain_quota":  gorm.Expr("remain_quota - ?", quota),
-			"used_quota":    gorm.Expr("used_quota + ?", quota),
-			"accessed_time": common.GetTimestamp(),
-		})
-	return result.RowsAffected == 1, result.Error
+func reserveTokenQuotaDB(id int, quota int, unlimited bool) (bool, error) {
+	dayStart := currentTokenDailyQuotaDayStart()
+	query := DB.Model(&Token{}).
+		Where("id = ?", id).
+		Where(tokenDailyQuotaCondition(), dayStart, quota)
+	if !unlimited {
+		query = query.Where("remain_quota >= ?", quota)
+	}
+	updates := tokenDailyQuotaDBUpdates(dayStart, quota)
+	updates["remain_quota"] = gorm.Expr("remain_quota - ?", quota)
+	updates["used_quota"] = gorm.Expr("used_quota + ?", quota)
+	updates["accessed_time"] = common.GetTimestamp()
+	result := query.Updates(updates)
+	if result.Error != nil {
+		return false, result.Error
+	}
+	if result.RowsAffected == 1 {
+		return true, nil
+	}
+	exceeded, err := tokenDailyQuotaWouldExceed(id, quota)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	if exceeded {
+		return false, ErrTokenDailyQuotaExceeded
+	}
+	return false, nil
 }
 
 // TryReserveUserQuota atomically checks and deducts a user's wallet quota.
@@ -207,27 +256,27 @@ func TryReserveTokenQuota(id int, key string, quota int, unlimited bool) (bool, 
 	if quota == 0 {
 		return true, nil
 	}
-	if unlimited {
-		return true, DecreaseTokenQuota(id, key, quota)
-	}
 	if !common.RedisEnabled {
-		return reserveTokenQuotaDB(id, quota)
+		return reserveTokenQuotaDB(id, quota, unlimited)
 	}
 
-	result, err := cacheTryReserveTokenQuota(id, key, int64(quota))
+	result, err := cacheTryReserveTokenQuota(id, key, int64(quota), unlimited)
 	if err == nil && result == cacheQuotaMiss {
 		if _, hydrateErr := GetTokenByKey(key, true); hydrateErr == nil {
-			result, err = cacheTryReserveTokenQuota(id, key, int64(quota))
+			result, err = cacheTryReserveTokenQuota(id, key, int64(quota), unlimited)
 		}
 	}
 	if err != nil || result == cacheQuotaMiss {
 		if err != nil {
 			common.SysLog("token quota cache reserve unavailable, falling back to database: " + err.Error())
 		}
-		return reserveTokenQuotaDB(id, quota)
+		return reserveTokenQuotaDB(id, quota, unlimited)
 	}
 	if result == cacheQuotaInsufficient {
 		return false, nil
+	}
+	if result == cacheQuotaDailyExceeded {
+		return false, ErrTokenDailyQuotaExceeded
 	}
 	if err = persistTokenQuotaDelta(id, -quota); err != nil {
 		compensated, compensateErr := cacheApplyTokenQuotaDelta(id, key, int64(quota))

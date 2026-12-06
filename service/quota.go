@@ -146,6 +146,11 @@ func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usag
 		return fmt.Errorf("token quota is not enough, token remain quota: %s, need quota: %s", logger.FormatQuota(token.RemainQuota), logger.FormatQuota(quota))
 	}
 
+	if token.DailyQuotaLimit > 0 && token.DailyUsedQuota+quota > token.DailyQuotaLimit {
+		return fmt.Errorf("token daily quota exceeded, daily limit: %s, daily used: %s, need quota: %s",
+			logger.FormatQuota(token.DailyQuotaLimit), logger.FormatQuota(token.DailyUsedQuota), logger.FormatQuota(quota))
+	}
+
 	err = PostConsumeQuota(relayInfo, quota, 0, false)
 	if err != nil {
 		return err
@@ -401,6 +406,14 @@ func PreConsumeTokenQuota(relayInfo *relaycommon.RelayInfo, quota int) error {
 	// 原子预扣：检查与扣减在同一操作中完成，并发请求不可能同时通过检查后超扣。
 	reserved, err := model.TryReserveTokenQuota(relayInfo.TokenId, relayInfo.TokenKey, quota, relayInfo.TokenUnlimited)
 	if err != nil {
+		if errors.Is(err, model.ErrTokenDailyQuotaExceeded) {
+			dailyLimit, dailyUsed := 0, 0
+			if token, tokenErr := model.GetTokenByKey(relayInfo.TokenKey, false); tokenErr == nil && token != nil {
+				dailyLimit, dailyUsed = token.DailyQuotaLimit, token.DailyUsedQuota
+			}
+			return fmt.Errorf("token daily quota exceeded, daily limit: %s, daily used: %s, need quota: %s",
+				logger.FormatQuota(dailyLimit), logger.FormatQuota(dailyUsed), logger.FormatQuota(quota))
+		}
 		return err
 	}
 	if !reserved {

@@ -72,11 +72,24 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
     ? `${t('Unlimited')}; ${usageDescription}`
     : `${remainingDescription}; ${usageDescription}`
 
+  const dailyQuotaLimit = props.apiKey.daily_quota_limit ?? 0
   const details = []
   if (!props.apiKey.unlimited_quota) {
     details.push({ label: t('Remaining'), value: formattedRemaining })
   }
   details.push({ label: t('Used amount'), value: formattedUsed })
+  if (dailyQuotaLimit > 0) {
+    details.push({
+      label: t('Daily limit'),
+      value: formatQuotaWithCurrency(dailyQuotaLimit, { showSymbol: false }),
+    })
+    details.push({
+      label: t('Daily used'),
+      value: formatQuotaWithCurrency(props.apiKey.daily_used_quota ?? 0, {
+        showSymbol: false,
+      }),
+    })
+  }
   if (!props.apiKey.unlimited_quota) {
     details.push({ label: t('Current total quota'), value: formattedTotal })
   }

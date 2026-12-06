@@ -29,6 +29,9 @@ export const apiKeySchema = z.object({
   status: z.number(), // 1: enabled, 2: disabled, 3: expired, 4: exhausted
   remain_quota: z.number(),
   used_quota: z.number(),
+  daily_quota_limit: z.number().optional().default(0),
+  daily_used_quota: z.number().optional().default(0),
+  daily_quota_reset_time: z.number().optional().default(0),
   unlimited_quota: z.boolean(),
   expired_time: z.number(), // -1 for never expires
   created_time: z.number(),
@@ -87,6 +90,7 @@ export interface SearchApiKeysParams {
 export interface ApiKeyFormData {
   name: string
   remain_quota: number
+  daily_quota_limit: number
   expired_time: number
   unlimited_quota: boolean
   model_limits_enabled: boolean
