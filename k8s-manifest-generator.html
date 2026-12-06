@@ -457,7 +457,7 @@ const GROUPS = [
     ['USER_SESSION_HOURLY_ALERT_THRESHOLD','num',  '5000','单用户每小时会话签发告警阈值'],
   ]},
   { id: 'node', title: '节点与运行模式', color: '#34d399', note: '', vars: [
-    ['NODE_TYPE',           'sel', 'master', '节点类型；slave 时不执行迁移与定时任务', false, ['', 'master', 'slave']],
+    ['NODE_TYPE',           'sel', 'slave', '节点类型；slave 不执行迁移与定时任务，请至少保留一个 master', false, ['', 'master', 'slave']],
     ['NODE_NAME',           'text','', '节点显示名称，留空自动生成'],
     ['VERSION',             'text','', '覆盖版本号显示'],
     ['DEBUG',               'bool','false', '调试模式（输出更详细日志）'],
