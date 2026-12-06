@@ -221,15 +221,18 @@ func GetTokenUsage(c *gin.Context) {
 	}
 
 	data := gin.H{
-		"object":               "token_usage",
-		"name":                 token.Name,
-		"total_granted":        token.RemainQuota + token.UsedQuota,
-		"total_used":           token.UsedQuota,
-		"total_available":      token.RemainQuota,
-		"unlimited_quota":      token.UnlimitedQuota,
-		"model_limits":         token.GetModelLimitsMap(),
-		"model_limits_enabled": token.ModelLimitsEnabled,
-		"expires_at":           expiredAt,
+		"object":                 "token_usage",
+		"name":                   token.Name,
+		"total_granted":          token.RemainQuota + token.UsedQuota,
+		"total_used":             token.UsedQuota,
+		"total_available":        token.RemainQuota,
+		"unlimited_quota":        token.UnlimitedQuota,
+		"daily_quota_limit":      token.DailyQuotaLimit,
+		"daily_used_quota":       token.DailyUsedQuota,
+		"daily_quota_reset_time": token.DailyQuotaResetTime,
+		"model_limits":           token.GetModelLimitsMap(),
+		"model_limits_enabled":   token.ModelLimitsEnabled,
+		"expires_at":             expiredAt,
 	}
 	// 用户额度只在令牌允许时返回；IP 白名单已由 TokenAuthReadOnly 检查。
 	if token.AllowUserQuotaQuery {
@@ -282,6 +285,14 @@ func AddToken(c *gin.Context) {
 			return
 		}
 	}
+	if token.DailyQuotaLimit < 0 {
+		common.ApiErrorI18n(c, i18n.MsgTokenQuotaNegative)
+		return
+	}
+	if maxQuotaValue := maxTokenQuota(); token.DailyQuotaLimit > maxQuotaValue {
+		common.ApiErrorI18n(c, i18n.MsgTokenQuotaExceedMax, map[string]any{"Max": maxQuotaValue})
+		return
+	}
 	// 检查用户令牌数量是否已达上限
 	maxTokens := operation_setting.GetMaxUserTokens()
 	count, err := model.CountUserTokens(c.GetInt("id"))
@@ -319,6 +330,7 @@ func AddToken(c *gin.Context) {
 		ExpiredTime:        token.ExpiredTime,
 		RemainQuota:        token.RemainQuota,
 		UnlimitedQuota:     token.UnlimitedQuota,
+		DailyQuotaLimit:    token.DailyQuotaLimit,
 		ModelLimitsEnabled: token.ModelLimitsEnabled,
 		ModelLimits:        token.ModelLimits,
 		AllowIps:           token.AllowIps,
@@ -391,6 +403,14 @@ func UpdateToken(c *gin.Context) {
 			return
 		}
 	}
+	if token.DailyQuotaLimit < 0 {
+		common.ApiErrorI18n(c, i18n.MsgTokenQuotaNegative)
+		return
+	}
+	if maxQuotaValue := maxTokenQuota(); token.DailyQuotaLimit > maxQuotaValue {
+		common.ApiErrorI18n(c, i18n.MsgTokenQuotaExceedMax, map[string]any{"Max": maxQuotaValue})
+		return
+	}
 	cleanToken, err := model.GetTokenByIds(token.Id, userId)
 	if err != nil {
 		common.ApiError(c, err)
@@ -416,6 +436,7 @@ func UpdateToken(c *gin.Context) {
 		cleanToken.ExpiredTime = token.ExpiredTime
 		cleanToken.RemainQuota = token.RemainQuota
 		cleanToken.UnlimitedQuota = token.UnlimitedQuota
+		cleanToken.DailyQuotaLimit = token.DailyQuotaLimit
 		cleanToken.ModelLimitsEnabled = token.ModelLimitsEnabled
 		cleanToken.ModelLimits = token.ModelLimits
 		cleanToken.AllowIps = token.AllowIps
@@ -449,6 +470,7 @@ func UpdateToken(c *gin.Context) {
 			{"expired_time", previous.ExpiredTime != cleanToken.ExpiredTime},
 			{"remain_quota", previous.RemainQuota != cleanToken.RemainQuota},
 			{"unlimited_quota", previous.UnlimitedQuota != cleanToken.UnlimitedQuota},
+			{"daily_quota_limit", previous.DailyQuotaLimit != cleanToken.DailyQuotaLimit},
 			{"model_limits_enabled", previous.ModelLimitsEnabled != cleanToken.ModelLimitsEnabled},
 			{"model_limits", previous.ModelLimits != cleanToken.ModelLimits},
 			{"allow_ips", (previous.AllowIps == nil) != (cleanToken.AllowIps == nil) ||

@@ -41,6 +41,9 @@ const baseApiKey: ApiKey = {
   status: 1,
   remain_quota: 0,
   used_quota: 0,
+  daily_quota_limit: 0,
+  daily_used_quota: 0,
+  daily_quota_reset_time: 0,
   unlimited_quota: true,
   expired_time: -1,
   created_time: 1,
@@ -185,6 +188,35 @@ describe('API key Auto group form mapping', () => {
     if (result.success) return
     expect(result.error.issues[0]?.message).toBe(
       'Auto groups must not contain duplicates'
+    )
+  })
+})
+
+describe('API key daily quota form mapping', () => {
+  test('defaults a missing daily limit to disabled', () => {
+    const defaults = transformApiKeyToFormDefaults({
+      ...baseApiKey,
+      unlimited_quota: true,
+      daily_quota_limit: 0,
+      daily_used_quota: 12,
+    })
+
+    expect(defaults.daily_quota_limit_dollars).toBe(0)
+    expect(transformFormDataToPayload(defaults).daily_quota_limit).toBe(0)
+  })
+
+  test('rejects a negative daily limit', () => {
+    const result = getApiKeyFormSchema(t).safeParse({
+      ...getApiKeyFormDefaultValues(true),
+      name: 'daily limit',
+      daily_quota_limit_dollars: -1,
+    })
+
+    expect(result.success).toBe(false)
+    if (result.success) return
+    expect(result.error.issues[0]?.path).toEqual(['daily_quota_limit_dollars'])
+    expect(result.error.issues[0]?.message).toBe(
+      'Daily quota must be zero or greater'
     )
   })
 })
