@@ -1138,6 +1138,14 @@ export function DetailsDialog(props: DetailsDialogProps) {
           </DetailSection>
         )}
 
+        {other?.shibboleth_attribute_value && (
+          <DetailRow
+            label={other.shibboleth_attribute_name || t('Shibboleth Attribute')}
+            value={other.shibboleth_attribute_value}
+            mono
+          />
+        )}
+
         {/* Reasoning effort */}
         {other?.reasoning_effort && (
           <DetailRow

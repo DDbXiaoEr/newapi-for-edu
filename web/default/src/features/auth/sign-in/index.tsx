@@ -17,18 +17,30 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useSearch } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { useStatus } from '@/hooks/use-status'
 
 import { AuthLayout } from '../auth-layout'
 import { TermsFooter } from '../components/terms-footer'
+import { shibbolethErrorKey } from '../lib/shibboleth'
 import { UserAuthForm } from './components/user-auth-form'
 
 export function SignIn() {
   const { t } = useTranslation()
-  const { redirect } = useSearch({ from: '/(auth)/sign-in' })
+  const { redirect, shibboleth_error } = useSearch({
+    from: '/(auth)/sign-in',
+  })
   const { status } = useStatus()
+
+  useEffect(() => {
+    const key = shibbolethErrorKey(shibboleth_error)
+    if (key) {
+      toast.error(t(key))
+    }
+  }, [shibboleth_error, t])
 
   return (
     <AuthLayout>

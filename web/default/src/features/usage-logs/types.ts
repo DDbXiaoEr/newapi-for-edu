@@ -168,6 +168,9 @@ export interface LogOtherData {
     success?: boolean
     params?: Record<string, string>
   }
+  // Shibboleth SP attribute selected by the administrator for usage logs.
+  shibboleth_attribute_name?: string
+  shibboleth_attribute_value?: string
   // Login audit fields (type=7); visible to the log owner
   login_method?: string
   user_agent?: string

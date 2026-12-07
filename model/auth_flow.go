@@ -234,6 +234,29 @@ func GetAuthFlow(token string, match AuthFlowMatch) (*AuthFlow, error) {
 	return &flow, nil
 }
 
+// UpdateAuthFlowPayload stores server-side state produced during an external
+// authentication round trip (for example the Shibboleth SP assertion) so the
+// callback can read it without exposing the assertion to the browser.
+func UpdateAuthFlowPayload(token string, match AuthFlowMatch, payload string) error {
+	if token == "" || match.Purpose == "" {
+		return ErrAuthFlowInvalid
+	}
+	result := applyAuthFlowMatch(DB.Model(&AuthFlow{}), token, match).
+		Where("consumed_at IS NULL AND expires_at > ?", time.Now()).
+		Update("payload", payload)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		// MySQL reports changed rows rather than matched rows, so an identical
+		// payload on a retry also arrives here. Confirm the flow is still live.
+		if _, err := GetAuthFlow(token, match); err != nil {
+			return ErrAuthFlowInvalid
+		}
+	}
+	return nil
+}
+
 // ConsumeAuthFlow atomically validates and consumes a flow. Optional match
 // fields are enforced when non-zero so tokens cannot cross purposes or users.
 func ConsumeAuthFlow(token string, match AuthFlowMatch) (*AuthFlow, error) {

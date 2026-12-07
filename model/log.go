@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
@@ -399,6 +401,36 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 	requestId := c.GetString(common.RequestIdKey)
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
 	createdAt := common.GetTimestamp()
+
+	isShibboleth := common.GetContextKeyBool(c, constant.ContextKeyUserIsShibboleth)
+	attributeName := common.GetContextKeyString(c, constant.ContextKeyUserShibbolethAttributeName)
+	attributeValue := common.GetContextKeyString(c, constant.ContextKeyUserShibbolethAttributeValue)
+	if settings := system_setting.GetShibbolethSettings(); settings != nil && settings.Enabled {
+		if !isShibboleth && (settings.DailyQuota > 0 || settings.LogAttributeHeader != "") {
+			if cached, err := GetUserCache(userId); err == nil {
+				isShibboleth = cached.ShibbolethId != ""
+				attributeName = cached.ShibbolethAttributeName
+				attributeValue = cached.ShibbolethAttributeValue
+			} else {
+				common.SysLog("failed to load Shibboleth user for usage log: " + err.Error())
+			}
+		}
+		if isShibboleth {
+			if params.Other == nil {
+				params.Other = NewLogOther()
+			}
+			if attributeName != "" && attributeValue != "" {
+				params.Other.SetPublic("shibboleth_attribute_name", attributeName)
+				params.Other.SetPublic("shibboleth_attribute_value", attributeValue)
+			}
+			if settings.DailyQuota > 0 && params.Quota != 0 {
+				if err := AddUserDailyUsage(userId, params.Quota, time.Unix(createdAt, 0)); err != nil {
+					common.SysLog("failed to update Shibboleth daily usage: " + err.Error())
+				}
+			}
+		}
+	}
+
 	otherStr := params.Other.JSONString()
 	// 判断是否需要记录 IP
 	needRecordIp := false

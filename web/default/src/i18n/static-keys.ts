@@ -19,6 +19,14 @@ For commercial licensing, please contact support@quantumnous.com
 // Static translation keys that don't get picked up by the t('...') regex.
 // These cover dynamic labels (e.g. constants, configs) that are passed into t at runtime.
 export const STATIC_I18N_KEYS = [
+  // Shibboleth start-endpoint error codes passed through shibbolethErrorKey().
+  'Shibboleth login is not enabled',
+  'Your sign-in session has expired. Please try again.',
+  'Shibboleth login did not reach the platform through a trusted proxy.',
+  'Your identity provider is not allowed to sign in here.',
+  'Shibboleth did not provide the required user ID header.',
+  'You are not allowed to sign in with Shibboleth.',
+  'Shibboleth login failed. Please try again or contact your administrator.',
   'This operation is only supported for vLLM or SGLang channels',
   'Invalid inference server address',
   'Channel type does not match the status endpoint',

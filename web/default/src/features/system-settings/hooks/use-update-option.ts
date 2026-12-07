@@ -27,6 +27,15 @@ import { updatePasskeyDomains, updateSystemOption } from '../api'
 import type { UpdateOptionRequest, UpdatePasskeyDomainsRequest } from '../types'
 
 // Configuration keys that require status refresh
+const GROUP_RELATED_KEYS = new Set([
+  'GroupRatio',
+  'UserUsableGroups',
+  'GroupGroupRatio',
+  'group_ratio_setting.group_ratio',
+  'group_ratio_setting.group_group_ratio',
+  'group_ratio_setting.group_special_usable_group',
+])
+
 const STATUS_RELATED_KEYS = new Set([
   'HeaderNavModules',
   'SidebarModulesAdmin',
@@ -42,6 +51,8 @@ const STATUS_RELATED_KEYS = new Set([
   'general_setting.custom_currency_symbol',
   'general_setting.custom_currency_exchange_rate',
   'oidc.display_name',
+  'shibboleth.enabled',
+  'shibboleth.display_name',
   'ServerAddress',
   'passkey.enabled',
   'passkey.rp_id',
@@ -61,6 +72,12 @@ export function useUpdateOption() {
       if (data.success) {
         // Always refresh system-options
         queryClient.invalidateQueries({ queryKey: ['system-options'] })
+
+        // Group pickers cache the group list under this key.
+        if (GROUP_RELATED_KEYS.has(variables.key)) {
+          queryClient.invalidateQueries({ queryKey: ['system-groups'] })
+          queryClient.invalidateQueries({ queryKey: ['groups'] })
+        }
 
         // If updating frontend-display-related config, also refresh status
         if (STATUS_RELATED_KEYS.has(variables.key)) {

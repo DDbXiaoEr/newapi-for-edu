@@ -55,6 +55,10 @@ const (
 	ContextKeyUsingGroup  ContextKey = "group"
 	ContextKeyUserName    ContextKey = "username"
 
+	ContextKeyUserIsShibboleth             ContextKey = "user_is_shibboleth"
+	ContextKeyUserShibbolethAttributeName  ContextKey = "user_shibboleth_attribute_name"
+	ContextKeyUserShibbolethAttributeValue ContextKey = "user_shibboleth_attribute_value"
+
 	ContextKeyLocalCountTokens ContextKey = "local_count_tokens"
 
 	ContextKeySystemPromptOverride ContextKey = "system_prompt_override"

@@ -25,6 +25,7 @@ import { CustomOAuthSection } from './custom-oauth/custom-oauth-section'
 import { LdapSection } from './ldap-section'
 import { OAuthSection } from './oauth-section'
 import { PasskeySection } from './passkey-section'
+import { ShibbolethSection } from './shibboleth-section'
 
 const AUTH_SECTIONS = [
   {
@@ -147,6 +148,40 @@ const AUTH_SECTIONS = [
             settings['cas.access_attribute_value'],
           'cas.group_assignment_rules':
             settings['cas.group_assignment_rules'],
+        }}
+      />
+    ),
+  },
+  {
+    id: 'shibboleth',
+    titleKey: 'Shibboleth SP',
+    build: (settings: AuthSettings) => (
+      <ShibbolethSection
+        defaultValues={{
+          'shibboleth.enabled': settings['shibboleth.enabled'],
+          'shibboleth.display_name': settings['shibboleth.display_name'],
+          'shibboleth.user_id_header': settings['shibboleth.user_id_header'],
+          'shibboleth.username_header': settings['shibboleth.username_header'],
+          'shibboleth.display_name_header':
+            settings['shibboleth.display_name_header'],
+          'shibboleth.email_header': settings['shibboleth.email_header'],
+          'shibboleth.group_header': settings['shibboleth.group_header'],
+          'shibboleth.group': settings['shibboleth.group'],
+          'shibboleth.identity_provider_header':
+            settings['shibboleth.identity_provider_header'],
+          'shibboleth.allowed_identity_providers':
+            settings['shibboleth.allowed_identity_providers'],
+          'shibboleth.access_attribute_header':
+            settings['shibboleth.access_attribute_header'],
+          'shibboleth.access_attribute_value':
+            settings['shibboleth.access_attribute_value'],
+          'shibboleth.trusted_proxies': settings['shibboleth.trusted_proxies'],
+          'shibboleth.auto_register': settings['shibboleth.auto_register'],
+          'shibboleth.daily_quota': settings['shibboleth.daily_quota'],
+          'shibboleth.log_attribute_header':
+            settings['shibboleth.log_attribute_header'],
+          'shibboleth.group_assignment_rules':
+            settings['shibboleth.group_assignment_rules'],
         }}
       />
     ),

@@ -124,6 +124,8 @@ func GetStatus(c *gin.Context) {
 		"oidc_display_name":           system_setting.GetOIDCSettings().GetEffectiveDisplayName(),
 		"cas_login":                   system_setting.GetCasSettings().Enabled,
 		"cas_server_url":              system_setting.GetCasSettings().ServerUrl,
+		"shibboleth_login":            system_setting.GetShibbolethSettings().Enabled,
+		"shibboleth_display_name":     system_setting.GetShibbolethSettings().DisplayName,
 		"ldap_login":                  system_setting.GetLDAPSettings().Enabled,
 		"passkey_login":               passkeySetting.Enabled,
 		"passkey_display_name":        passkeySetting.RPDisplayName,

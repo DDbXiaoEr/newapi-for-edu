@@ -33,6 +33,7 @@ import {
   buildLinuxDOOAuthUrl,
 } from '../lib/oauth'
 import { rememberOAuthLoginRedirect } from '../lib/oauth-callback-mode'
+import { buildShibbolethLoginPath } from '../lib/shibboleth'
 import type { SystemStatus, CustomOAuthProviderInfo } from '../types'
 
 /**
@@ -195,6 +196,39 @@ export function useOAuthLogin(
     }
   }
 
+  const handleShibbolethLogin = async () => {
+    setIsLoading(true)
+    try {
+      // The sign-in page has no active session. Do not call logout here: both
+      // logout and oauth/state share the critical rate limit, and repeated SP
+      // attempts would otherwise exhaust it twice as fast.
+      const state = await createOAuthFlow('shibboleth', 'login')
+      rememberOAuthLoginRedirect(state, redirectTo)
+      const loginPath = buildShibbolethLoginPath(state, redirectTo)
+      const serverAddress = status?.server_address?.trim()
+      const loginUrl = serverAddress
+        ? new URL(
+            loginPath,
+            serverAddress.endsWith('/') ? serverAddress : `${serverAddress}/`
+          ).toString()
+        : loginPath
+      window.location.assign(loginUrl)
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response
+        ?.status
+      if (status === 429) {
+        toast.error(
+          t('Too many sign-in attempts. Please wait a few minutes and try again.')
+        )
+      } else {
+        handleServerError(
+          AuthOperationError.from(error, t('Failed to start Shibboleth login'))
+        )
+      }
+      setIsLoading(false)
+    }
+  }
+
   const handleCustomOAuthLogin = async (provider: CustomOAuthProviderInfo) => {
     if (!provider.authorization_endpoint || !provider.client_id) return
 
@@ -236,6 +270,7 @@ export function useOAuthLogin(
     handleOIDCLogin,
     handleLinuxDOLogin,
     handleTelegramLogin,
+    handleShibbolethLogin,
     handleCustomOAuthLogin,
   }
 }

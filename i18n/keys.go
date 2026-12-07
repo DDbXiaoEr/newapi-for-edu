@@ -315,6 +315,15 @@ const (
 	MsgOAuthUserInfoEmpty   = "oauth.user_info_empty"
 	MsgOAuthTrustLevelLow   = "oauth.trust_level_low"
 	MsgOAuthCasAccessDenied = "oauth.cas_access_denied"
+
+	MsgOAuthShibbolethNotConfigured   = "oauth.shibboleth_not_configured"
+	MsgOAuthShibbolethUntrustedProxy  = "oauth.shibboleth_untrusted_proxy"
+	MsgOAuthShibbolethIDPDenied       = "oauth.shibboleth_idp_denied"
+	MsgOAuthShibbolethAccessDenied    = "oauth.shibboleth_access_denied"
+	MsgOAuthShibbolethMissingUserID   = "oauth.shibboleth_missing_user_id"
+	MsgOAuthShibbolethInvalidResponse = "oauth.shibboleth_invalid_response"
+	MsgShibbolethDailyQuotaExceeded   = "user.shibboleth_daily_quota_exceeded"
+	MsgShibbolethTokenManaged         = "user.shibboleth_token_managed"
 )
 
 // Model layer error messages (for translation in controller)

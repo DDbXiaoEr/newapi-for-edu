@@ -260,7 +260,46 @@ func GetTokenUsage(c *gin.Context) {
 	})
 }
 
+func rejectShibbolethTokenMutation(c *gin.Context, userId int) bool {
+	isShibboleth, err := model.IsShibbolethUser(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return true
+	}
+	if isShibboleth {
+		common.ApiErrorI18n(c, i18n.MsgShibbolethTokenManaged)
+		return true
+	}
+	return false
+}
+
+func RenewShibbolethToken(c *gin.Context) {
+	userId := c.GetInt("id")
+	isShibboleth, err := model.IsShibbolethUser(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if !isShibboleth {
+		common.ApiErrorI18n(c, i18n.MsgShibbolethTokenManaged)
+		return
+	}
+	token, err := model.RenewShibbolethManagedToken(userId, common.GetTimestamp())
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	recordUserSecurityAudit(c, userId, "access_token.renew", map[string]any{
+		"token_id":   token.Id,
+		"expires_at": token.ExpiredTime,
+	})
+	common.ApiSuccess(c, gin.H{"item": buildMaskedTokenResponse(token)})
+}
+
 func AddToken(c *gin.Context) {
+	if rejectShibbolethTokenMutation(c, c.GetInt("id")) {
+		return
+	}
 	request := tokenRequest{}
 	err := c.ShouldBindJSON(&request)
 	if err != nil {
@@ -358,8 +397,11 @@ func AddToken(c *gin.Context) {
 }
 
 func DeleteToken(c *gin.Context) {
-	id, _ := strconv.Atoi(c.Param("id"))
 	userId := c.GetInt("id")
+	if rejectShibbolethTokenMutation(c, userId) {
+		return
+	}
+	id, _ := strconv.Atoi(c.Param("id"))
 	token, err := model.GetTokenByIds(id, userId)
 	if err != nil {
 		common.ApiError(c, err)
@@ -381,6 +423,9 @@ func DeleteToken(c *gin.Context) {
 
 func UpdateToken(c *gin.Context) {
 	userId := c.GetInt("id")
+	if rejectShibbolethTokenMutation(c, userId) {
+		return
+	}
 	statusOnly := c.Query("status_only")
 	request := tokenRequest{}
 	err := c.ShouldBindJSON(&request)
@@ -508,6 +553,9 @@ type TokenBatch struct {
 }
 
 func DeleteTokenBatch(c *gin.Context) {
+	if rejectShibbolethTokenMutation(c, c.GetInt("id")) {
+		return
+	}
 	tokenBatch := TokenBatch{}
 	if err := c.ShouldBindJSON(&tokenBatch); err != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
