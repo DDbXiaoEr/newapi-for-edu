@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { ReactNode } from 'react'
+import { ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -67,6 +68,7 @@ export function OAuthProviders({
     handleOIDCLogin,
     handleLinuxDOLogin,
     handleTelegramLogin,
+    handleShibbolethLogin,
     handleCustomOAuthLogin,
   } = useOAuthLogin(status, redirectTo)
 
@@ -127,6 +129,17 @@ export function OAuthProviders({
       label: t('Continue with Telegram'),
       onClick: handleTelegramLogin,
       icon: <IconTelegram data-icon='inline-start' />,
+    })
+  }
+
+  if (status?.shibboleth_login) {
+    const shibbolethDisplayName =
+      status.shibboleth_display_name?.trim() || 'Shibboleth'
+    providerButtons.push({
+      key: 'shibboleth',
+      label: t('Continue with {{name}}', { name: shibbolethDisplayName }),
+      onClick: handleShibbolethLogin,
+      icon: <ShieldCheck className='h-4 w-4' />,
     })
   }
 

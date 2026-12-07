@@ -39,9 +39,12 @@ type Token struct {
 	AutoGroups          string         `json:"-" gorm:"type:text"`
 	DeletedAt           gorm.DeletedAt `gorm:"index"`
 	// 允许用此令牌查询所属用户的额度；新建令牌默认开启，已有令牌升级后保持关闭
-	AllowUserQuotaQuery bool   `json:"allow_user_quota_query"`
-	CacheExpiresAt      int64  `json:"-" gorm:"-"`
-	CacheMAC            string `json:"-" gorm:"-"`
+	AllowUserQuotaQuery bool `json:"allow_user_quota_query"`
+	// ManagedBy marks keys the platform owns instead of the user. Shibboleth
+	// accounts receive exactly one such key and cannot create custom keys.
+	ManagedBy      string `json:"managed_by,omitempty" gorm:"type:varchar(32);default:''"`
+	CacheExpiresAt int64  `json:"-" gorm:"-"`
+	CacheMAC       string `json:"-" gorm:"-"`
 }
 
 func (token *Token) GetAutoGroups() ([]string, error) {
@@ -522,4 +525,129 @@ func invalidateTokensCache(tokens []Token) error {
 		}
 	}
 	return firstErr
+}
+
+const (
+	// TokenManagedByShibboleth marks the single API key assigned to a
+	// Shibboleth SP account.
+	TokenManagedByShibboleth = "shibboleth"
+	// ShibbolethManagedTokenName is the display name of the assigned key.
+	ShibbolethManagedTokenName = "统一身份认证试用密钥"
+	// ShibbolethManagedTokenLifetime is one week.
+	ShibbolethManagedTokenLifetime int64 = 7 * 24 * 60 * 60
+)
+
+// EnsureShibbolethManagedToken makes the account's API keys match the SP
+// policy: every custom key is removed and exactly one platform-managed key
+// remains, valid for one week. Existing managed keys are kept so the user does
+// not lose the key they already copied; their group is refreshed on each login.
+func EnsureShibbolethManagedToken(userId int, name string, group string, now int64) (*Token, error) {
+	if userId <= 0 {
+		return nil, errors.New("user id is empty")
+	}
+	if name == "" {
+		name = ShibbolethManagedTokenName
+	}
+	if now <= 0 {
+		now = common.GetTimestamp()
+	}
+	var managed *Token
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var user User
+		if err := lockForUpdate(tx).Select("id").First(&user, userId).Error; err != nil {
+			return err
+		}
+		var tokens []Token
+		if err := tx.Where("user_id = ?", userId).Find(&tokens).Error; err != nil {
+			return err
+		}
+		for i := range tokens {
+			token := &tokens[i]
+			if token.ManagedBy == TokenManagedByShibboleth {
+				if managed == nil {
+					managed = token
+					continue
+				}
+			}
+			if err := tx.Delete(token).Error; err != nil {
+				return err
+			}
+		}
+		if managed != nil {
+			if managed.Group != group && group != "" {
+				if err := tx.Model(&Token{}).Where("id = ?", managed.Id).Update("group", group).Error; err != nil {
+					return err
+				}
+				managed.Group = group
+			}
+			return nil
+		}
+		key, err := common.GenerateKey()
+		if err != nil {
+			return err
+		}
+		token := &Token{
+			UserId:              userId,
+			Name:                name,
+			Key:                 key,
+			CreatedTime:         now,
+			AccessedTime:        now,
+			ExpiredTime:         now + ShibbolethManagedTokenLifetime,
+			UnlimitedQuota:      true,
+			Group:               group,
+			AllowUserQuotaQuery: true,
+			ManagedBy:           TokenManagedByShibboleth,
+		}
+		if err := tx.Create(token).Error; err != nil {
+			return err
+		}
+		managed = token
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := InvalidateUserTokensCache(userId); err != nil {
+		common.SysLog("failed to invalidate user token cache after Shibboleth token sync: " + err.Error())
+	}
+	return managed, nil
+}
+
+// RenewShibbolethManagedToken gives the managed key a fresh one-week lifetime.
+// A disabled key stays disabled; only an expired key is re-enabled.
+func RenewShibbolethManagedToken(userId int, now int64) (*Token, error) {
+	if userId <= 0 {
+		return nil, errors.New("user id is empty")
+	}
+	if now <= 0 {
+		now = common.GetTimestamp()
+	}
+	var token Token
+	err := DB.Where("user_id = ? AND managed_by = ?", userId, TokenManagedByShibboleth).
+		Order("id").First(&token).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		var user User
+		if err := DB.Select("id", "group").First(&user, userId).Error; err != nil {
+			return nil, err
+		}
+		return EnsureShibbolethManagedToken(userId, ShibbolethManagedTokenName, user.Group, now)
+	}
+	if err != nil {
+		return nil, err
+	}
+	status := token.Status
+	if status == common.TokenStatusExpired {
+		status = common.TokenStatusEnabled
+	}
+	if err := DB.Model(&Token{}).Where("id = ?", token.Id).Updates(map[string]any{
+		"expired_time":  now + ShibbolethManagedTokenLifetime,
+		"status":        status,
+		"accessed_time": now,
+	}).Error; err != nil {
+		return nil, err
+	}
+	if err := invalidateTokenCacheForMutation(token.Key); err != nil {
+		common.SysLog("failed to invalidate managed token cache after renewal: " + err.Error())
+	}
+	return GetTokenById(token.Id)
 }

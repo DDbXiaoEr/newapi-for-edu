@@ -11,21 +11,24 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const userCacheSchemaVersion = 2
+const userCacheSchemaVersion = 3
 
 type UserBase struct {
-	Id             int    `json:"id"`
-	Group          string `json:"group"`
-	Email          string `json:"email"`
-	Quota          int    `json:"quota"`
-	Status         int    `json:"status"`
-	Role           int    `json:"role"`
-	Username       string `json:"username"`
-	Setting        string `json:"setting"`
-	AuthVersion    int64  `json:"-"`
-	CacheSchema    int    `json:"-"`
-	CacheExpiresAt int64  `json:"-"`
-	CacheMAC       string `json:"-"`
+	Id                       int    `json:"id"`
+	Group                    string `json:"group"`
+	Email                    string `json:"email"`
+	Quota                    int    `json:"quota"`
+	Status                   int    `json:"status"`
+	Role                     int    `json:"role"`
+	Username                 string `json:"username"`
+	Setting                  string `json:"setting"`
+	ShibbolethId             string `json:"shibboleth_id"`
+	ShibbolethAttributeName  string `json:"shibboleth_attribute_name"`
+	ShibbolethAttributeValue string `json:"shibboleth_attribute_value"`
+	AuthVersion              int64  `json:"-"`
+	CacheSchema              int    `json:"-"`
+	CacheExpiresAt           int64  `json:"-"`
+	CacheMAC                 string `json:"-"`
 }
 
 func (user UserBase) cacheMAC() (string, error) {
@@ -45,6 +48,9 @@ func (user *UserBase) WriteContext(c *gin.Context) {
 	common.SetContextKey(c, constant.ContextKeyUserEmail, user.Email)
 	common.SetContextKey(c, constant.ContextKeyUserName, user.Username)
 	common.SetContextKey(c, constant.ContextKeyUserSetting, user.GetSetting())
+	common.SetContextKey(c, constant.ContextKeyUserIsShibboleth, user.ShibbolethId != "")
+	common.SetContextKey(c, constant.ContextKeyUserShibbolethAttributeName, user.ShibbolethAttributeName)
+	common.SetContextKey(c, constant.ContextKeyUserShibbolethAttributeValue, user.ShibbolethAttributeValue)
 }
 
 func (user *UserBase) GetSetting() dto.UserSetting {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -18,6 +19,7 @@ import (
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -628,6 +630,23 @@ func TokenAuth() func(c *gin.Context) {
 		}
 
 		userCache.WriteContext(c)
+
+		if userCache.ShibbolethId != "" {
+			if settings := system_setting.GetShibbolethSettings(); settings != nil && settings.DailyQuota > 0 {
+				usedQuota, err := model.GetUserDailyUsedQuota(userCache.Id, time.Now())
+				if err != nil {
+					common.SysLog(fmt.Sprintf("TokenAuth daily quota lookup error for user %d: %v", userCache.Id, err))
+					abortWithOpenAiMessage(c, http.StatusInternalServerError, common.TranslateMessage(c, i18n.MsgDatabaseError))
+					return
+				}
+				if usedQuota >= settings.DailyQuota {
+					abortWithOpenAiMessage(c, http.StatusTooManyRequests,
+						common.TranslateMessage(c, i18n.MsgShibbolethDailyQuotaExceeded, map[string]any{"Limit": settings.DailyQuota}),
+						types.ErrorCodeInsufficientUserQuota)
+					return
+				}
+			}
+		}
 
 		userGroup := userCache.Group
 		tokenGroup := token.Group

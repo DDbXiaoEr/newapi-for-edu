@@ -50,6 +50,7 @@ export const apiKeySchema = z.object({
   model_limits: z.string().nullish().default(''),
   allow_ips: z.string().nullish().default(''),
   allow_user_quota_query: z.boolean().optional().default(false),
+  managed_by: z.string().optional().default(''),
 })
 
 export type ApiKey = z.infer<typeof apiKeySchema>

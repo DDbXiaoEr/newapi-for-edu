@@ -40,6 +40,7 @@ func TestMain(m *testing.M) {
 		&SystemTask{},
 		&SystemTaskLock{},
 		&UserAccessToken{},
+		&UserDailyUsage{},
 	)
 	DB, LOG_DB = db, db
 	common.SetDatabaseTypes(typ, typ)
@@ -64,6 +65,7 @@ func truncateTables(t *testing.T) {
 		DB.Exec("DELETE FROM two_fas")
 		DB.Exec("DELETE FROM tokens")
 		DB.Exec("DELETE FROM user_access_tokens")
+		DB.Exec("DELETE FROM user_daily_usage")
 		DB.Exec("DELETE FROM user_oauth_bindings")
 		DB.Exec("DELETE FROM users")
 		DB.Exec("DELETE FROM logs")

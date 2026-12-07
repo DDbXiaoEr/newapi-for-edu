@@ -16,8 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ChevronDown, Globe, Plus } from 'lucide-react'
+import { ChevronDown, Globe, Plus, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { CopyButton } from '@/components/copy-button'
 import { LoadingState } from '@/components/loading-state'
@@ -38,13 +40,19 @@ import {
 } from '@/components/ui/popover'
 import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
 import { useStatus } from '@/hooks/use-status'
+import { handleServerError } from '@/lib/handle-server-error'
+import { useAuthStore } from '@/stores/auth-store'
 
+import { renewShibbolethToken } from '../api'
 import { useApiKeys } from './api-keys-provider'
 
 export function ApiKeysPrimaryButtons() {
   const { t } = useTranslation()
-  const { setOpen } = useApiKeys()
+  const { setOpen, triggerRefresh } = useApiKeys()
   const { status, loading } = useStatus()
+  const user = useAuthStore((state) => state.auth.user)
+  const isShibbolethUser = Boolean(user?.shibboleth_id)
+  const [isRenewing, setIsRenewing] = useState(false)
   const { items } = useApiInfo()
   const serverAddress =
     (typeof status?.server_address === 'string' &&
@@ -59,6 +67,23 @@ export function ApiKeysPrimaryButtons() {
           description: '',
         },
       ]
+
+  const handleRenew = async () => {
+    setIsRenewing(true)
+    try {
+      const result = await renewShibbolethToken()
+      if (!result.success) {
+        handleServerError(result, t('Failed to renew the trial key'))
+        return
+      }
+      toast.success(t('Trial key renewed for one more week'))
+      triggerRefresh()
+    } catch (error) {
+      handleServerError(error, t('Failed to renew the trial key'))
+    } finally {
+      setIsRenewing(false)
+    }
+  }
 
   return (
     <div className='flex flex-wrap gap-2'>
@@ -112,10 +137,19 @@ export function ApiKeysPrimaryButtons() {
           )}
         </PopoverContent>
       </Popover>
-      <Button size='sm' onClick={() => setOpen('create')}>
-        <Plus className='h-4 w-4' />
-        {t('Create API Key')}
-      </Button>
+      {isShibbolethUser ? (
+        <Button size='sm' onClick={handleRenew} disabled={isRenewing}>
+          <RefreshCw
+            className={isRenewing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'}
+          />
+          {t('Renew Trial Key')}
+        </Button>
+      ) : (
+        <Button size='sm' onClick={() => setOpen('create')}>
+          <Plus className='h-4 w-4' />
+          {t('Create API Key')}
+        </Button>
+      )}
     </div>
   )
 }

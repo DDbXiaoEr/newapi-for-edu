@@ -218,6 +218,7 @@ newapi_2_-edu/
 │   ├── security_account_test.go
 │   ├── security_enrollment_test.go
 │   ├── setup.go
+│   ├── shibboleth.go
 │   ├── subscription.go
 │   ├── subscription_payment_creem.go
 │   ├── subscription_payment_epay.go
@@ -472,6 +473,7 @@ newapi_2_-edu/
 │   ├── request_policy.go
 │   ├── request_policy_test.go
 │   ├── setup.go
+│   ├── shibboleth_policy_test.go
 │   ├── subscription.go
 │   ├── subscription_auth_test.go
 │   ├── subscription_reset_test.go
@@ -502,6 +504,7 @@ newapi_2_-edu/
 │   ├── user.go
 │   ├── user_access_token.go
 │   ├── user_auth_cache.go
+│   ├── user_daily_usage.go
 │   ├── user_authentication_test.go
 │   ├── user_cache.go
 │   ├── user_cache_auth_version_test.go
@@ -525,6 +528,8 @@ newapi_2_-edu/
 │   ├── oidc_test.go
 │   ├── provider.go
 │   ├── registry.go
+│   ├── shibboleth.go
+│   ├── shibboleth_test.go
 │   ├── telegram.go
 │   ├── types.go
 ├── pkg/
@@ -1331,6 +1336,7 @@ newapi_2_-edu/
 │   │   ├── oidc.go
 │   │   ├── oidc_test.go
 │   │   ├── passkey.go
+│   │   ├── shibboleth.go
 │   │   ├── system_setting_old.go
 │   │   ├── task_artifact.go
 │   │   ├── task_artifact_store.go
@@ -1732,6 +1738,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── __tests__/
 │   │   │   │   │   │   │   ├── oauth-callback-mode.test.ts
 │   │   │   │   │   │   │   ├── oauth-popup.test.ts
+│   │   │   │   │   │   │   ├── shibboleth.test.ts
 │   │   │   │   │   │   ├── auth-redirect.test.ts
 │   │   │   │   │   │   ├── auth-redirect.ts
 │   │   │   │   │   │   ├── oauth-bind-window.test.ts
@@ -1740,6 +1747,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── oauth-popup.ts
 │   │   │   │   │   │   ├── oauth.ts
 │   │   │   │   │   │   ├── password-encryption.ts
+│   │   │   │   │   │   ├── shibboleth.ts
 │   │   │   │   │   │   ├── storage.ts
 │   │   │   │   │   │   ├── telegram-login.test.ts
 │   │   │   │   │   │   ├── telegram-login.ts
@@ -2470,6 +2478,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   │   ├── group-assignment-rules-editor.test.tsx
 │   │   │   │   │   │   │   ├── ldap-login-test.test.tsx
 │   │   │   │   │   │   │   ├── passkey-settings.test.tsx
+│   │   │   │   │   │   │   ├── shibboleth-settings.test.tsx
 │   │   │   │   │   │   ├── custom-oauth/
 │   │   │   │   │   │   │   ├── components/
 │   │   │   │   │   │   │   │   ├── access-policy-templates.ts
@@ -2494,6 +2503,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── oauth-section.tsx
 │   │   │   │   │   │   ├── passkey-section.tsx
 │   │   │   │   │   │   ├── section-registry.tsx
+│   │   │   │   │   │   ├── shibboleth-section.tsx
 │   │   │   │   │   ├── billing/
 │   │   │   │   │   │   ├── __tests__/
 │   │   │   │   │   │   │   ├── group-channel-binding.test.tsx

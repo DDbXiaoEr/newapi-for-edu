@@ -108,6 +108,12 @@ export async function updateApiKeyStatus(
   return res.data
 }
 
+// Renew the system-managed key assigned to a Shibboleth account.
+export async function renewShibbolethToken(): Promise<ApiResponse<ApiKey>> {
+  const res = await api.post('/api/token/shibboleth/renew')
+  return res.data
+}
+
 // Fetch the real (unmasked) key for a token by ID
 export async function fetchTokenKey(
   id: number

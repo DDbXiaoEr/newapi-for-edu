@@ -16,6 +16,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/oauth"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -35,6 +36,7 @@ type oauthFlowPayload struct {
 	AffiliateCode   string                         `json:"affiliate_code,omitempty"`
 	Verification    *service.OAuthVerificationFlow `json:"verification,omitempty"`
 	Telegram        *oauth.TelegramOAuthFlow       `json:"telegram,omitempty"`
+	Shibboleth      *oauth.ShibbolethIdentity      `json:"shibboleth,omitempty"`
 	SessionIdentity *service.AuthIdentity          `json:"session_identity,omitempty"`
 	Authorization   *model.AuthFlowAuthorization   `json:"authorization,omitempty"`
 }
@@ -325,7 +327,8 @@ func handleOAuthLogin(c *gin.Context, provider oauth.Provider, oauthUser *oauth.
 	}
 	user, migration, err := findOrCreateOAuthUser(c, provider, oauthUser, token, payload.AffiliateCode)
 	if err == nil {
-		applyCASGroup(provider, user, oauthUser)
+		applyAssignedGroup(provider, user, oauthUser)
+		applyShibbolethPolicy(user, provider, oauthUser)
 	}
 	if err != nil {
 		if errors.Is(err, model.ErrEmailAlreadyTaken) {
@@ -489,8 +492,14 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		}
 	}
 
-	// User doesn't exist, create new user if registration is enabled
-	if !common.RegisterEnabled {
+	// User doesn't exist, create new user if registration is enabled. A
+	// Shibboleth deployment can provision users from the trusted SP even when
+	// public registration is disabled.
+	registrationEnabled := common.RegisterEnabled
+	if provider.GetProviderPrefix() == "shibboleth_" && system_setting.GetShibbolethSettings().AutoRegister {
+		registrationEnabled = true
+	}
+	if !registrationEnabled {
 		return nil, nil, &OAuthRegistrationDisabledError{}
 	}
 
@@ -524,7 +533,7 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 	}
 	user.Role = common.RoleCommonUser
 	user.Status = common.UserStatusEnabled
-	if group := assignedCASGroup(provider, oauthUser); group != "" {
+	if group := assignedGroupForProvider(provider, oauthUser); group != "" {
 		user.Group = group
 	}
 
@@ -572,13 +581,14 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 			// Set the provider user ID on the user model and update
 			provider.SetProviderUserID(user, oauthUser.ProviderUserID)
 			if err := tx.Model(user).Updates(map[string]any{
-				"github_id":   user.GitHubId,
-				"discord_id":  user.DiscordId,
-				"oidc_id":     user.OidcId,
-				"linux_do_id": user.LinuxDOId,
-				"wechat_id":   user.WeChatId,
-				"telegram_id": user.TelegramId,
-				"cas_id":      user.CasId,
+				"github_id":     user.GitHubId,
+				"discord_id":    user.DiscordId,
+				"oidc_id":       user.OidcId,
+				"linux_do_id":   user.LinuxDOId,
+				"wechat_id":     user.WeChatId,
+				"telegram_id":   user.TelegramId,
+				"cas_id":        user.CasId,
+				"shibboleth_id": user.ShibbolethId,
 			}).Error; err != nil {
 				return err
 			}
@@ -596,29 +606,76 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 	return user, nil, nil
 }
 
-func applyCASGroup(provider oauth.Provider, user *model.User, oauthUser *oauth.OAuthUser) {
+func applyShibbolethPolicy(user *model.User, provider oauth.Provider, oauthUser *oauth.OAuthUser) {
+	if user == nil || user.Id == 0 || provider == nil || oauthUser == nil || provider.GetProviderPrefix() != "shibboleth_" {
+		return
+	}
+	attributeName, _ := oauthUser.Extra["log_attribute_name"].(string)
+	attributeValue, _ := oauthUser.Extra["log_attribute_value"].(string)
+	if err := model.UpdateUserShibbolethAttributes(user.Id, attributeName, attributeValue); err != nil {
+		common.SysLog(fmt.Sprintf("failed to update Shibboleth log attribute for user %d: %v", user.Id, err))
+	} else {
+		user.ShibbolethAttributeName = attributeName
+		user.ShibbolethAttributeValue = attributeValue
+	}
+	if _, err := model.EnsureShibbolethManagedToken(user.Id, model.ShibbolethManagedTokenName, user.Group, common.GetTimestamp()); err != nil {
+		common.SysLog(fmt.Sprintf("failed to ensure Shibboleth managed token for user %d: %v", user.Id, err))
+	}
+}
+
+func applyAssignedGroup(provider oauth.Provider, user *model.User, oauthUser *oauth.OAuthUser) {
 	if user == nil || user.Id == 0 {
 		return
 	}
-	group := assignedCASGroup(provider, oauthUser)
+	group := assignedGroupForProvider(provider, oauthUser)
 	if group == "" || user.Group == group {
 		return
 	}
 	if err := model.UpdateUserGroupById(user.Id, group); err != nil {
-		common.SysLog(fmt.Sprintf("CAS group assignment skipped for user %d: %v", user.Id, err))
+		common.SysLog(fmt.Sprintf("Group assignment skipped for user %d: %v", user.Id, err))
 		return
 	}
 	user.Group = group
 }
 
-func assignedCASGroup(provider oauth.Provider, oauthUser *oauth.OAuthUser) string {
-	if provider == nil || provider.GetProviderPrefix() != "cas_" || oauthUser == nil {
+func assignedGroupForProvider(provider oauth.Provider, oauthUser *oauth.OAuthUser) string {
+	if provider == nil || oauthUser == nil {
 		return ""
 	}
-	return service.ResolveAssignedGroup(system_setting.GetCasSettings().GroupAssignmentRules, casAssignmentAttributes(oauthUser))
+	attributes := oauthAssignmentAttributes(oauthUser)
+	switch provider.GetProviderPrefix() {
+	case "cas_":
+		return service.ResolveAssignedGroup(system_setting.GetCasSettings().GroupAssignmentRules, attributes)
+	case "shibboleth_":
+		return assignedShibbolethGroup(attributes)
+	default:
+		return ""
+	}
 }
 
-func casAssignmentAttributes(oauthUser *oauth.OAuthUser) map[string][]string {
+func assignedShibbolethGroup(attributes map[string][]string) string {
+	settings := system_setting.GetShibbolethSettings()
+	if settings == nil {
+		return ""
+	}
+	if fixedGroup := strings.TrimSpace(settings.Group); fixedGroup != "" {
+		if fixedGroup != "auto" && ratio_setting.ContainsGroupRatio(fixedGroup) {
+			return fixedGroup
+		}
+	}
+	if header := strings.ToLower(strings.TrimSpace(settings.GroupHeader)); header != "" {
+		for _, value := range attributes[header] {
+			group := strings.TrimSpace(value)
+			if group == "" || group == "auto" || !ratio_setting.ContainsGroupRatio(group) {
+				continue
+			}
+			return group
+		}
+	}
+	return service.ResolveAssignedGroup(settings.GroupAssignmentRules, attributes)
+}
+
+func oauthAssignmentAttributes(oauthUser *oauth.OAuthUser) map[string][]string {
 	attributes := service.DirectoryAttributes(
 		"username", oauthUser.Username,
 		"uid", oauthUser.Username,
@@ -693,6 +750,8 @@ func handleOAuthError(c *gin.Context, err error) {
 		common.ApiErrorI18n(c, i18n.MsgOAuthTrustLevelLow)
 	case *oauth.CasAccessDeniedError:
 		common.ApiErrorI18n(c, i18n.MsgOAuthCasAccessDenied)
+	case *oauth.ShibbolethAuthError:
+		common.ApiErrorI18n(c, e.MsgKey, providerParams("Shibboleth"))
 	default:
 		writeSecurityOperationError(c, err)
 	}

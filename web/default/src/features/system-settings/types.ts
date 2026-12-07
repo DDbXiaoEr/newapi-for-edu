@@ -214,6 +214,23 @@ export type AuthSettings = {
   'cas.access_attribute': string
   'cas.access_attribute_value': string
   'cas.group_assignment_rules': string
+  'shibboleth.enabled': boolean
+  'shibboleth.display_name': string
+  'shibboleth.user_id_header': string
+  'shibboleth.username_header': string
+  'shibboleth.display_name_header': string
+  'shibboleth.email_header': string
+  'shibboleth.group_header': string
+  'shibboleth.group': string
+  'shibboleth.identity_provider_header': string
+  'shibboleth.allowed_identity_providers': string
+  'shibboleth.access_attribute_header': string
+  'shibboleth.access_attribute_value': string
+  'shibboleth.trusted_proxies': string
+  'shibboleth.auto_register': boolean
+  'shibboleth.daily_quota': string
+  'shibboleth.log_attribute_header': string
+  'shibboleth.group_assignment_rules': string
   TurnstileCheckEnabled: boolean
   TurnstileSiteKey: string
   TurnstileSecretKey: string

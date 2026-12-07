@@ -48,6 +48,8 @@ export function GroupAssignmentRulesEditor(
   const groupsQuery = useQuery({
     queryKey: ['system-groups'],
     queryFn: async () => requireServerSuccess(await getGroups()),
+    staleTime: 0,
+    refetchOnMount: 'always',
   })
   const groups = (groupsQuery.data?.data || []).filter(
     (group) => group && group !== 'auto'
