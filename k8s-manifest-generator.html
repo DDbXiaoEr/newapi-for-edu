@@ -126,6 +126,8 @@
   textarea { resize: vertical; min-height: 58px; }
   select { cursor: pointer; }
   .fld-wide { grid-column: 1 / -1; }
+  .fld.invalid label { color: var(--danger); }
+  .fld.invalid input { border-color: var(--danger); }
 
   /* toggles */
   .toggles { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 4px 18px 16px; }
@@ -319,6 +321,15 @@
     <div class="subtitle">共 <span class="stat" id="statTotal">–</span> 个环境变量 · 已填 <span class="stat" id="statFilled">0</span> · 环境变量直接注入 Pod，不挂载 .env</div>
   </div>
   <div class="head-actions">
+    <input type="file" id="importJsonInput" accept=".json,application/json" hidden>
+    <button class="btn ghost" id="btnImportJson" title="从 JSON 文件导入配置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      导入配置
+    </button>
+    <button class="btn ghost" id="btnExportJson" title="将当前配置导出为 JSON 文件">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      导出配置
+    </button>
     <button class="btn ghost" id="btnReset" title="清空所有已填写内容">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
       重置
@@ -401,7 +412,7 @@
 </div>
 
 <footer>
-  生成的环境变量以 <b>env</b> 方式直接注入 Pod（敏感变量可选 Secret 引用），配置项与程序启动检测逻辑一一对应 · 支持为集群外数据库 / 缓存生成 Service · 纯前端页面，数据不出浏览器。
+  生成的环境变量以 <b>env</b> 方式直接注入 Pod（敏感变量可选 Secret 引用），配置项与程序启动检测逻辑一一对应 · 支持为集群外数据库 / 缓存生成 Service · 支持导入 / 导出 JSON 配置 · 纯前端页面，数据不出浏览器。
 </footer>
 
 <div id="toast" role="status">
@@ -584,6 +595,8 @@ const BASICS = [
   ['replicas',  '副本数',                        'num',  '1'],
   ['port',      '容器端口（PORT）',              'num',  '3000'],
   ['svcPort',   'Service 端口',                 'num',  '3000'],
+  ['svcType',   'Service 类型',                  'sel',  'ClusterIP', ['ClusterIP', 'NodePort', 'LoadBalancer']],
+  ['nodePort',  'NodePort（30000-32767）',       'num',  '', '留空自动分配'],
   ['tz',        '时区 TZ（可选）',               'text', '', 'Asia/Shanghai'],
   ['reqCpu',    'requests CPU',                 'text', '200m'],
   ['reqMem',    'requests 内存',                'text', '512Mi'],
@@ -661,6 +674,110 @@ function loadState() {
   } catch (e) {}
 }
 
+/* ================= 配置导入 / 导出（JSON） ================= */
+function resetState() {
+  S.basics = {};
+  BASICS.forEach(([k, , , d]) => S.basics[k] = d);
+  S.toggles = {};
+  TOGGLES.forEach(([k, , d]) => S.toggles[k] = d);
+  S.optional = {};
+  OPTIONAL.forEach(([k, , , d]) => S.optional[k] = d);
+  S.ext = {};
+  EXTERNAL.forEach(({ id, name, host, port, portName, enabled }) =>
+    S.ext[id] = { enabled, name, host, port, portName });
+  S.dsn = {};
+  Object.assign(S.dsn, DSN_DEFAULTS);
+  S.env = {};
+}
+
+function cfgStr(v) {
+  return v === undefined || v === null ? '' : String(v);
+}
+function cfgBool(v) {
+  return v === true || v === 'true' || v === 1 || v === '1';
+}
+
+function applyConfig(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('根节点必须是 JSON 对象');
+  }
+  resetState();
+
+  const basics = data.basics || {};
+  BASICS.forEach(([k]) => {
+    if (Object.prototype.hasOwnProperty.call(basics, k)) S.basics[k] = cfgStr(basics[k]);
+  });
+
+  const toggles = data.toggles || {};
+  TOGGLES.forEach(([k]) => {
+    if (Object.prototype.hasOwnProperty.call(toggles, k)) S.toggles[k] = cfgBool(toggles[k]);
+  });
+
+  const optional = data.optional || {};
+  OPTIONAL.forEach(([k, , type]) => {
+    if (!Object.prototype.hasOwnProperty.call(optional, k)) return;
+    S.optional[k] = type === 'bool' ? cfgBool(optional[k]) : cfgStr(optional[k]);
+  });
+
+  const ext = data.ext || {};
+  EXTERNAL.forEach(({ id }) => {
+    const c = ext[id];
+    if (!c || typeof c !== 'object') return;
+    ['enabled', 'name', 'host', 'port', 'portName'].forEach(f => {
+      if (!Object.prototype.hasOwnProperty.call(c, f)) return;
+      S.ext[id][f] = f === 'enabled' ? cfgBool(c[f]) : cfgStr(c[f]);
+    });
+  });
+
+  const dsn = data.dsn || {};
+  ['type', 'user', 'password', 'database', 'ssl', 'logMode', 'logUser', 'logPassword', 'logDatabase'].forEach(k => {
+    if (Object.prototype.hasOwnProperty.call(dsn, k)) S.dsn[k] = cfgStr(dsn[k]);
+  });
+  if (Object.prototype.hasOwnProperty.call(dsn, 'auto')) S.dsn.auto = cfgBool(dsn.auto);
+  if (dsn.prev && typeof dsn.prev === 'object') {
+    S.dsn.prev = {};
+    ['sql', 'log'].forEach(k => {
+      if (Object.prototype.hasOwnProperty.call(dsn.prev, k)) S.dsn.prev[k] = cfgStr(dsn.prev[k]);
+    });
+  }
+
+  const env = data.env || {};
+  Object.keys(env).forEach(k => {
+    if (env[k] !== undefined && env[k] !== null) S.env[k] = cfgStr(env[k]);
+  });
+}
+
+function exportConfig() {
+  const data = {
+    basics: { ...S.basics },
+    toggles: { ...S.toggles },
+    optional: { ...S.optional },
+    ext: JSON.parse(JSON.stringify(S.ext)),
+    dsn: JSON.parse(JSON.stringify(S.dsn)),
+    env: { ...S.env },
+  };
+  download(appName() + '-k8s-generator-config.json', JSON.stringify(data, null, 2) + '\n', 'application/json;charset=utf-8');
+  toast('已导出配置 JSON');
+}
+
+function importConfig(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      applyConfig(JSON.parse(String(reader.result || '')));
+      saveState();
+      renderBasics();
+      renderGroups();
+      update();
+      toast('已导入配置：' + file.name);
+    } catch (err) {
+      toast('导入失败：' + (err && err.message ? err.message : 'JSON 解析错误'));
+    }
+  };
+  reader.onerror = () => toast('导入失败：无法读取文件');
+  reader.readAsText(file);
+}
+
 /* ================= 表单渲染 ================= */
 function fieldHTML(id, label, type, val, opts, ph) {
   let ctl;
@@ -675,18 +792,33 @@ function fieldHTML(id, label, type, val, opts, ph) {
   } else {
     ctl = `<input type="text" class="mono" data-b="${id}" aria-label="${escAttr(label)}" value="${escAttr(val)}"${ph ? ` placeholder="${escAttr(ph)}"` : ''}>`;
   }
-  return `<div class="fld"><label>${label}</label>${ctl}</div>`;
+  return `<div class="fld" data-bwrap="${escAttr(id)}"><label>${label}</label>${ctl}</div>`;
 }
 
 function renderBasics() {
   document.getElementById('basicsGrid').innerHTML =
     BASICS.map(([k, label, type, def, opts, ph]) => fieldHTML(k, label, type, S.basics[k], opts, ph || opts || def)).join('');
+  updateNodePortField();
   document.getElementById('basicsToggles').innerHTML =
     TOGGLES.map(([k, label]) =>
       `<label class="tgl"><input type="checkbox" data-t="${k}"${S.toggles[k] ? ' checked' : ''}>${label}</label>`).join('');
   renderOptional();
   renderExternal();
   renderDsn();
+}
+
+function updateNodePortField() {
+  const wrap = document.querySelector('[data-bwrap="nodePort"]');
+  if (!wrap) return;
+  const type = S.basics.svcType || 'ClusterIP';
+  const on = type === 'NodePort' || type === 'LoadBalancer';
+  wrap.style.display = on ? '' : 'none';
+  const input = wrap.querySelector('input');
+  const val = String(S.basics.nodePort || '').trim();
+  const port = parseInt(val, 10);
+  const invalid = on && val !== '' && !(port >= 30000 && port <= 32767);
+  wrap.classList.toggle('invalid', invalid);
+  if (input) input.title = invalid ? 'NodePort 需在 30000-32767 范围内，留空由集群自动分配' : '';
 }
 function renderOptional() {
   const on = S.toggles.ing || S.toggles.hpa || S.toggles.nsObj;
@@ -1043,7 +1175,9 @@ function genDeployment() {
 
 function genService() {
   const app = appName(), ns = nsName();
-  return [
+  const type = S.basics.svcType || 'ClusterIP';
+  const nodePort = parseInt(S.basics.nodePort, 10);
+  const L = [
     'apiVersion: v1', 'kind: Service',
     'metadata:',
     `${ind(2)}name: ${app}`,
@@ -1051,15 +1185,19 @@ function genService() {
     `${ind(2)}labels:`,
     `${ind(4)}app.kubernetes.io/name: ${app}`,
     'spec:',
-    `${ind(2)}type: ClusterIP`,
+    `${ind(2)}type: ${type}`,
     `${ind(2)}selector:`,
     `${ind(4)}app.kubernetes.io/name: ${app}`,
     `${ind(2)}ports:`,
     `${ind(4)}- name: http`,
     `${ind(6)}port: ${parseInt(S.basics.svcPort) || 3000}`,
     `${ind(6)}targetPort: http`,
-    `${ind(6)}protocol: TCP`,
-  ].join('\n') + '\n';
+  ];
+  if ((type === 'NodePort' || type === 'LoadBalancer') && nodePort >= 30000 && nodePort <= 32767) {
+    L.push(`${ind(6)}nodePort: ${nodePort}`);
+  }
+  L.push(`${ind(6)}protocol: TCP`);
+  return L.join('\n') + '\n';
 }
 
 function genSecret() {
@@ -1242,6 +1380,12 @@ function genReadme(files) {
     lines.push('- `SQL_DSN` / `LOG_SQL_DSN` 已根据外部数据库地址自动生成（含账号密码，注意保密）；如需手动指定，可取消「自动写入 SQL_DSN / LOG_SQL_DSN」。');
   }
   if (S.toggles.hpa) lines.push('- 已启用 HPA，Deployment 副本数由 HPA 自动管理。');
+  const svcType = S.basics.svcType || 'ClusterIP';
+  if (svcType !== 'ClusterIP') {
+    const np = parseInt(S.basics.nodePort, 10);
+    const fixed = np >= 30000 && np <= 32767 ? `，NodePort 固定为 \`${np}\`` : '，NodePort 由集群自动分配';
+    lines.push(`- Service 类型为 \`${svcType}\`${fixed}。`);
+  }
   lines.push('', '- 健康检查路径：`GET /api/status`。');
   return lines.join('\n') + '\n';
 }
@@ -1344,8 +1488,8 @@ function applyFilter() {
 }
 
 /* ================= 下载 ================= */
-function download(name, text) {
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+function download(name, text, mime) {
+  const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -1441,12 +1585,14 @@ function bindEvents() {
     const k = e.target.dataset.b;
     if (!k) return;
     S.basics[k] = e.target.value;
+    updateNodePortField();
     saveState(); update();
   });
   document.getElementById('basicsGrid').addEventListener('change', e => {
     const k = e.target.dataset.b;
     if (!k) return;
     S.basics[k] = e.target.value;
+    updateNodePortField();
     saveState(); update();
   });
   document.getElementById('basicsToggles').addEventListener('change', e => {
@@ -1513,6 +1659,15 @@ function bindEvents() {
     }
   });
   document.getElementById('btnZip').addEventListener('click', downloadZip);
+  document.getElementById('btnExportJson').addEventListener('click', exportConfig);
+  document.getElementById('btnImportJson').addEventListener('click', () => {
+    document.getElementById('importJsonInput').click();
+  });
+  document.getElementById('importJsonInput').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (file) importConfig(file);
+  });
   document.getElementById('btnReset').addEventListener('click', () => {
     if (!confirm('确定清空所有已填写内容并恢复默认配置？')) return;
     localStorage.removeItem(STORE_KEY);
