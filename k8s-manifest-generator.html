@@ -449,9 +449,10 @@ const GROUPS = [
     ['LOG_SQL_CLICKHOUSE_TABLE',      'text', '',    'ClickHouse 日志表名'],
     ['SKIP_64BIT_QUOTA_SCHEMA_CHECK', 'bool','false','跳过 64 位额度字段 Schema 检查'],
   ]},
-  { id: 'redis', title: 'Redis', color: '#f87171', note: '', vars: [
-    ['REDIS_CONN_STRING', 'secret', '', 'Redis 连接串（redis://…），多节点部署建议启用'],
-    ['REDIS_POOL_SIZE',   'num',    '10', 'Redis 连接池大小'],
+  { id: 'redis', title: 'Redis', color: '#f87171', note: '连接串含多个逗号分隔 URL 时自动启用集群', vars: [
+    ['REDIS_CONN_STRING',     'secret', '', 'Redis 连接串（redis://…）；集群填多个逗号分隔 seed 地址（redis://h1:6379,redis://h2:6379），集群模式不支持 ?db=；单节点写法不变'],
+    ['REDIS_CLUSTER_ENABLED', 'bool',   'false', '强制集群模式；填单个 seed 地址时也按集群处理（自动发现其余节点），并允许裸 host:port 写法'],
+    ['REDIS_POOL_SIZE',       'num',    '10', 'Redis 连接池大小（集群模式下为每节点连接数）'],
   ]},
   { id: 'sec',  title: '安全与会话', color: '#fbbf24', note: '', vars: [
     ['SESSION_SECRET',                    'secret','random_string', '会话签名密钥，必须为随机长字符串（设为默认值将拒绝启动）'],
@@ -1378,6 +1379,11 @@ function genReadme(files) {
   }
   if (S.dsn.auto && buildSqlDsn()) {
     lines.push('- `SQL_DSN` / `LOG_SQL_DSN` 已根据外部数据库地址自动生成（含账号密码，注意保密）；如需手动指定，可取消「自动写入 SQL_DSN / LOG_SQL_DSN」。');
+  }
+  const redisConnStr = getenv('REDIS_CONN_STRING');
+  if (getenv('REDIS_CLUSTER_ENABLED') === 'true' ||
+      (filled('REDIS_CONN_STRING') && redisConnStr.split(',').filter(s => s.trim()).length > 1)) {
+    lines.push('- Redis 按集群模式连接：`REDIS_CONN_STRING` 中的地址作为 seed 节点，其余节点自动发现；集群模式不支持 `?db=`（固定使用 db 0），`REDIS_POOL_SIZE` 为每节点连接数。');
   }
   if (S.toggles.hpa) lines.push('- 已启用 HPA，Deployment 副本数由 HPA 自动管理。');
   const svcType = S.basics.svcType || 'ClusterIP';
