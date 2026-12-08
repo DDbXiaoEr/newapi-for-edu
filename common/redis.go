@@ -7,14 +7,38 @@ import (
 	"os"
 	"reflect"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-redis/redis/v8"
 	"gorm.io/gorm"
 )
 
-var RDB *redis.Client
+var RDB redis.UniversalClient
 var RedisEnabled = true
+
+// RedisClusterEnabled reports whether RDB talks to a Redis Cluster
+// (redis.NewClusterClient) instead of a single-node server.
+var RedisClusterEnabled = false
+
+// RedisDB is the logical database index parsed from REDIS_CONN_STRING.
+// Redis Cluster does not support SELECT, so cluster mode always uses 0.
+var RedisDB = 0
+
+// RedisDBOf returns the logical database index the client was configured
+// with. Only single-node servers support SELECT; cluster clients always use
+// database 0. Callers that need to namespace keys by database (e.g. pub/sub
+// topics) should use this instead of type-asserting the client.
+func RedisDBOf(client redis.UniversalClient) int {
+	switch c := client.(type) {
+	case *redis.Client:
+		return c.Options().DB
+	case *redis.ClusterClient:
+		return 0
+	default:
+		return RedisDB
+	}
+}
 
 func RedisKeyCacheSeconds() int {
 	return SyncFrequency
@@ -32,12 +56,25 @@ func InitRedisClient() (err error) {
 		SyncFrequency = 60
 	}
 	SysLog("Redis is enabled")
-	opt, err := redis.ParseURL(os.Getenv("REDIS_CONN_STRING"))
-	if err != nil {
-		FatalLog("failed to parse Redis connection string: " + err.Error())
+
+	forced := GetEnvOrDefaultBool("REDIS_CLUSTER_ENABLED", false)
+	conns := resolveRedisConnStrings(os.Getenv("REDIS_CONN_STRING"), forced)
+	if len(conns) == 0 {
+		FatalLog("REDIS_CONN_STRING is set but contains no usable address")
 	}
-	opt.PoolSize = GetEnvOrDefault("REDIS_POOL_SIZE", 10)
-	RDB = redis.NewClient(opt)
+	// REDIS_CLUSTER_ENABLED forces cluster mode; a seed list of multiple
+	// redis:// URLs enables it automatically.
+	clusterMode := forced || looksLikeClusterSeeds(conns)
+
+	var targets string
+	RDB, targets, RedisDB, err = newRedisClientFromConns(conns, clusterMode)
+	if err != nil {
+		FatalLog("failed to initialize Redis client: " + err.Error())
+	}
+	if clusterMode {
+		RedisClusterEnabled = true
+		SysLog(fmt.Sprintf("Redis cluster mode enabled with seed address(es): %s", targets))
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -47,10 +84,124 @@ func InitRedisClient() (err error) {
 		FatalLog("Redis ping test failed: " + err.Error())
 	}
 	if DebugEnabled {
-		SysLog(fmt.Sprintf("Redis connected to %s", opt.Addr))
-		SysLog(fmt.Sprintf("Redis database: %d", opt.DB))
+		SysLog(fmt.Sprintf("Redis connected to %s", targets))
+		SysLog(fmt.Sprintf("Redis database: %d", RedisDB))
 	}
 	return err
+}
+
+// newRedisClientFromConns builds the Redis client for the given connection
+// strings. clusterMode selects redis.NewClusterClient, whose seed list
+// discovers the remaining cluster nodes by itself; single-node mode uses only
+// the first entry. targets describes the addresses for logging, db the
+// selected logical database (always 0 in cluster mode).
+func newRedisClientFromConns(conns []string, clusterMode bool) (client redis.UniversalClient, targets string, db int, err error) {
+	if clusterMode {
+		clusterOpt, buildErr := buildClusterOptions(conns)
+		if buildErr != nil {
+			return nil, "", 0, buildErr
+		}
+		return redis.NewClusterClient(clusterOpt), strings.Join(clusterOpt.Addrs, ","), 0, nil
+	}
+	opt, parseErr := redis.ParseURL(conns[0])
+	if parseErr != nil {
+		hint := ""
+		if strings.Contains(conns[0], ",") {
+			hint = "; if this is a cluster seed list, set REDIS_CLUSTER_ENABLED=true"
+		}
+		return nil, "", 0, fmt.Errorf("failed to parse Redis connection string: %s%s", parseErr.Error(), hint)
+	}
+	opt.PoolSize = GetEnvOrDefault("REDIS_POOL_SIZE", 10)
+	return redis.NewClient(opt), opt.Addr, opt.DB, nil
+}
+
+// parseRedisConnStrings splits REDIS_CONN_STRING into individual connection
+// URLs. Multiple comma-separated entries are treated as cluster seeds.
+func parseRedisConnStrings(raw string) []string {
+	parts := strings.Split(raw, ",")
+	conns := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			conns = append(conns, part)
+		}
+	}
+	return conns
+}
+
+// resolveRedisConnStrings picks the effective connection entries. A single
+// URL that merely contains a comma (e.g. inside credentials) parses as one
+// address and wins over the split, so comma-passwords keep working in
+// single-node mode.
+func resolveRedisConnStrings(raw string, forcedCluster bool) []string {
+	conns := parseRedisConnStrings(raw)
+	if !forcedCluster && len(conns) > 1 && !looksLikeClusterSeeds(conns) {
+		if _, err := redis.ParseURL(raw); err == nil {
+			return []string{raw}
+		}
+	}
+	return conns
+}
+
+// looksLikeClusterSeeds reports whether every entry is a URL, which is the
+// accepted shape of a multi-address cluster seed list. A single address, or a
+// single URL that merely contains a comma (e.g. inside a password), stays in
+// single-node mode.
+func looksLikeClusterSeeds(conns []string) bool {
+	if len(conns) < 2 {
+		return false
+	}
+	for _, conn := range conns {
+		if !strings.Contains(conn, "://") {
+			return false
+		}
+	}
+	return true
+}
+
+// normalizeSeedURL prefixes bare host:port entries so they parse as URLs.
+func normalizeSeedURL(conn string) string {
+	if strings.Contains(conn, "://") {
+		return conn
+	}
+	return "redis://" + conn
+}
+
+// buildClusterOptions converts one or more redis:// URLs into cluster options.
+// Credentials and TLS come from the first seed; the cluster discovers the
+// remaining nodes by itself, so a single seed address is enough.
+func buildClusterOptions(conns []string) (*redis.ClusterOptions, error) {
+	opt := &redis.ClusterOptions{
+		PoolSize: GetEnvOrDefault("REDIS_POOL_SIZE", 10),
+	}
+	for i, conn := range conns {
+		parsed, err := redis.ParseURL(normalizeSeedURL(conn))
+		if err != nil {
+			return nil, fmt.Errorf("invalid cluster seed address %q: %w", conn, err)
+		}
+		if parsed.Addr == "" {
+			return nil, fmt.Errorf("cluster seed address %q has no host", conn)
+		}
+		if parsed.DB != 0 {
+			return nil, fmt.Errorf("redis cluster does not support SELECT, but %q requests db %d; drop the db number from REDIS_CONN_STRING", conn, parsed.DB)
+		}
+		if i == 0 {
+			opt.Username = parsed.Username
+			opt.Password = parsed.Password
+			opt.TLSConfig = parsed.TLSConfig
+			opt.Addrs = append(opt.Addrs, parsed.Addr)
+			continue
+		}
+		if (parsed.Username != "" && parsed.Username != opt.Username) ||
+			(parsed.Password != "" && parsed.Password != opt.Password) {
+			return nil, fmt.Errorf("seed address %q uses different credentials than %q; cluster auth must be uniform", conn, conns[0])
+		}
+		if parsed.TLSConfig != nil && opt.TLSConfig == nil {
+			return nil, fmt.Errorf("seed address %q requires TLS but %q does not; cluster TLS must be uniform", conn, conns[0])
+		}
+		opt.Addrs = append(opt.Addrs, parsed.Addr)
+	}
+	return opt, nil
 }
 
 func ParseRedisOption() *redis.Options {
