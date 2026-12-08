@@ -17,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/pkg/testdb"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/group_channel_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,9 +35,46 @@ func insertOriginTaskChannel(t *testing.T, status int) *model.Channel {
 		Key:    "sk-origin",
 		Status: status,
 		Type:   constant.ChannelTypeDoubaoVideo,
+		// The pin path validates that the winning pinned channel serves the
+		// resolved task model (channelSupportsModelForGroup).
+		Models: "resolved-model",
 	}
 	require.NoError(t, model.DB.Create(channel).Error)
 	return channel
+}
+
+// allowChannelForResolvedModel binds the given channels to the default group
+// for the resolved task model through the group→model→channel binding map.
+// Distribute's pin path validates the winning pinned channel against the
+// request group (resolvePinnedGroup → model.ChannelAllowedForGroup), which
+// rejects an empty group and otherwise consults this binding or the abilities
+// table (not migrated by setupOriginTaskDB).
+func allowChannelForResolvedModel(t *testing.T, channelIDs ...int) {
+	t.Helper()
+	const groupName = "default"
+	original := group_channel_setting.GetGroupChannelsCopy()
+	bindings := map[string]map[string][]int{}
+	for group, modelBindings := range original {
+		cloned := map[string][]int{}
+		for modelName, ids := range modelBindings {
+			cloned[modelName] = append(cloned[modelName], ids...)
+		}
+		bindings[group] = cloned
+	}
+	modelBindings := bindings[groupName]
+	if modelBindings == nil {
+		modelBindings = map[string][]int{}
+	}
+	modelBindings["resolved-model"] = append(modelBindings["resolved-model"], channelIDs...)
+	bindings[groupName] = modelBindings
+	group_channel_setting.SetGroupChannels(bindings)
+	t.Cleanup(func() { group_channel_setting.SetGroupChannels(original) })
+}
+
+// setUsingGroup gives the bare test context the group Distribute reads for the
+// pin path; production requests always carry one from TokenAuth.
+func setUsingGroup(c *gin.Context, group string) {
+	common.SetContextKey(c, constant.ContextKeyUsingGroup, group)
 }
 
 func insertOriginOwnedTask(t *testing.T, taskID string, userID, channelID int, platform constant.TaskPlatform) *model.Task {
@@ -348,11 +386,13 @@ func TestDistributeHonorsOriginTaskChannelPin(t *testing.T) {
 	require.NoError(t, appI18n.Init())
 	setupOriginTaskDB(t)
 	channel := insertOriginTaskChannel(t, common.ChannelStatusEnabled)
+	allowChannelForResolvedModel(t, channel.Id)
 
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodPost, "/vendor/jobs", strings.NewReader(`{}`))
 	c.Request.Header.Set("Content-Type", "application/json")
+	setUsingGroup(c, "default")
 	c.Set("resolved_task_model", "resolved-model")
 	service.GetChannelConstraints(c).AddPin(dto.ChannelPin{
 		ChannelId: channel.Id,
@@ -376,6 +416,7 @@ func TestDistributeTokenPinBeatsOriginPin(t *testing.T) {
 	setupOriginTaskDB(t)
 	tokenChannel := insertOriginTaskChannel(t, common.ChannelStatusEnabled)
 	originChannel := insertOriginTaskChannel(t, common.ChannelStatusEnabled)
+	allowChannelForResolvedModel(t, tokenChannel.Id, originChannel.Id)
 
 	var warnBuf bytes.Buffer
 	previousWriter := gin.DefaultErrorWriter
@@ -386,6 +427,7 @@ func TestDistributeTokenPinBeatsOriginPin(t *testing.T) {
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodPost, "/vendor/jobs", strings.NewReader(`{}`))
 	c.Request.Header.Set("Content-Type", "application/json")
+	setUsingGroup(c, "default")
 	c.Set("resolved_task_model", "resolved-model")
 	constraints := service.GetChannelConstraints(c)
 	constraints.AddPin(dto.ChannelPin{

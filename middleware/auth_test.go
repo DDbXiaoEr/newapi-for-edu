@@ -72,10 +72,23 @@ func tamperDashboardToken(token string) string {
 
 func createMiddlewarePATUser(t *testing.T, username, token string) *model.User {
 	t.Helper()
+	// users.access_token is a char(32) legacy column, so a stored PAT can
+	// never exceed 32 bytes. Callers may pass longer strings (e.g. a full
+	// internal JWT) to prove the credential classifier rejects them before
+	// any PAT lookup; ValidateAccessToken matches exactly anyway, so clamp
+	// to the column limit instead of tripping PostgreSQL's strict char(32).
+	if len(token) > 32 {
+		token = token[:32]
+	}
+	// aff_code is varchar(32) with a unique index; clamp for the same reason.
+	affCode := "middleware-aff-" + username
+	if len(affCode) > 32 {
+		affCode = affCode[:32]
+	}
 	user := &model.User{
 		Username: username, Password: "password-placeholder", Role: common.RoleCommonUser,
 		Status: common.UserStatusEnabled, Group: "default", AccessToken: &token, AuthVersion: 1,
-		AffCode: "middleware-aff-" + username,
+		AffCode: affCode,
 	}
 	require.NoError(t, model.DB.Create(user).Error)
 	return user
