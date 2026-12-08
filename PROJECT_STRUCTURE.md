@@ -74,6 +74,7 @@ newapi_2_-edu/
 │   ├── rate-limit.go
 │   ├── rate-limit_test.go
 │   ├── redis.go
+│   ├── redis_test.go
 │   ├── request_body_limit.go
 │   ├── session_cookie.go
 │   ├── session_cookie_test.go
