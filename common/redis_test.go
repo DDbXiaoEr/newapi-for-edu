@@ -137,6 +137,79 @@ func TestBuildClusterOptions(t *testing.T) {
 	})
 }
 
+func TestParseClusterSlotsReply(t *testing.T) {
+	t.Run("redis 6 format", func(t *testing.T) {
+		reply := []interface{}{
+			[]interface{}{int64(0), int64(5460),
+				[]interface{}{"127.0.0.1", int64(7000), "node-1"},
+				[]interface{}{"127.0.0.2", int64(7003), "node-4"},
+			},
+			[]interface{}{int64(5461), int64(10922),
+				[]interface{}{"127.0.0.1", int64(7001), "node-2"},
+			},
+		}
+		slots, err := parseClusterSlotsReply(reply)
+		if err != nil {
+			t.Fatalf("parseClusterSlotsReply returned error: %v", err)
+		}
+		if len(slots) != 2 {
+			t.Fatalf("slots = %v, want 2 ranges", slots)
+		}
+		if slots[0].Start != 0 || slots[0].End != 5460 {
+			t.Fatalf("slots[0] = %v", slots[0])
+		}
+		if len(slots[0].Nodes) != 2 {
+			t.Fatalf("slots[0].Nodes = %v, want 2 nodes", slots[0].Nodes)
+		}
+		if slots[0].Nodes[0].Addr != "127.0.0.1:7000" || slots[0].Nodes[0].ID != "node-1" {
+			t.Fatalf("slots[0].Nodes[0] = %v", slots[0].Nodes[0])
+		}
+		if slots[1].Start != 5461 || slots[1].End != 10922 || slots[1].Nodes[0].Addr != "127.0.0.1:7001" {
+			t.Fatalf("slots[1] = %v", slots[1])
+		}
+	})
+
+	t.Run("redis 7 format with extra node fields", func(t *testing.T) {
+		reply := []interface{}{
+			[]interface{}{int64(0), int64(16383),
+				[]interface{}{"redis-node1", int64(10001), "node-1", []interface{}{}},
+				[]interface{}{"redis-node2", int64(10002), "node-2", []interface{}{}},
+			},
+		}
+		slots, err := parseClusterSlotsReply(reply)
+		if err != nil {
+			t.Fatalf("parseClusterSlotsReply returned error: %v", err)
+		}
+		if len(slots) != 1 || slots[0].Start != 0 || slots[0].End != 16383 {
+			t.Fatalf("slots = %v", slots)
+		}
+		if len(slots[0].Nodes) != 2 {
+			t.Fatalf("nodes = %v, want 2", slots[0].Nodes)
+		}
+		if slots[0].Nodes[0].Addr != "redis-node1:10001" || slots[0].Nodes[0].ID != "node-1" {
+			t.Fatalf("nodes[0] = %v", slots[0].Nodes[0])
+		}
+		if slots[0].Nodes[1].Addr != "redis-node2:10002" {
+			t.Fatalf("nodes[1] = %v", slots[0].Nodes[1])
+		}
+	})
+
+	t.Run("rejects malformed replies", func(t *testing.T) {
+		for name, reply := range map[string]interface{}{
+			"non-slice reply":        "unexpected",
+			"empty reply":            []interface{}{},
+			"short range entry":      []interface{}{[]interface{}{int64(0), int64(100)}},
+			"non-slice node entry":   []interface{}{[]interface{}{int64(0), int64(100), "127.0.0.1"}},
+			"node without port":      []interface{}{[]interface{}{int64(0), int64(100), []interface{}{"127.0.0.1"}}},
+			"non-integer slot start": []interface{}{[]interface{}{"zero", int64(100), []interface{}{"127.0.0.1", int64(7000)}}},
+		} {
+			if _, err := parseClusterSlotsReply(reply); err == nil {
+				t.Fatalf("%s: expected error", name)
+			}
+		}
+	})
+}
+
 func TestResolveRedisConnStrings(t *testing.T) {
 	t.Run("comma password stays one single-node URL", func(t *testing.T) {
 		got := resolveRedisConnStrings("redis://:pa,ss@host:6379", false)
@@ -247,7 +320,7 @@ func TestInitRedisClientSingleNode(t *testing.T) {
 		RDB, RedisEnabled, RedisClusterEnabled, RedisDB = oldRDB, oldEnabled, oldCluster, oldDB
 	})
 
-	t.Setenv("REDIS_CONN_STRING", "redis://" + srv.Addr())
+	t.Setenv("REDIS_CONN_STRING", "redis://"+srv.Addr())
 	t.Setenv("REDIS_CLUSTER_ENABLED", "")
 	t.Setenv("SYNC_FREQUENCY", "60")
 
