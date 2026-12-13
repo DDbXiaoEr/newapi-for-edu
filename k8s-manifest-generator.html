@@ -149,6 +149,7 @@
   }
   .ext-row:hover { border-color: #2d4166; }
   .ext-row.off { opacity: .5; }
+  .ext-row.invalid { border-color: var(--danger); }
   .ext-row input { padding: 6px 9px; font-size: 12.5px; }
   .ext-row .tgl { font-size: 12.5px; white-space: nowrap; }
   .ext-note { padding: 0 18px 16px; font-size: 11.5px; color: var(--dim); }
@@ -165,7 +166,7 @@
   .dsn-head .tgl { margin-left: auto; }
   .dsn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .dsn-grid .fld label { font-size: 11.5px; }
-  .dsn-grid input, .dsn-grid select { padding: 6px 9px; font-size: 12.5px; }
+  .dsn-grid input, .dsn-grid select, .dsn-grid textarea { padding: 6px 9px; font-size: 12.5px; }
   .dsn-preview {
     margin-top: 11px; padding: 8px 10px;
     background: var(--bg-deep); border: 1px solid var(--line-soft); border-radius: 7px;
@@ -173,7 +174,9 @@
     color: var(--acc-2); word-break: break-all; white-space: pre-wrap;
   }
   .dsn-preview.empty { color: var(--dim); }
+  .dsn-preview.err { color: var(--danger); border-color: var(--danger); }
   input[readonly] { color: var(--muted); cursor: not-allowed; background: #0a1120; }
+  select[disabled] { color: var(--muted); cursor: not-allowed; background: #0a1120; }
   .var-row.auto-filled .var-desc { color: var(--acc-2); }
   @media (max-width: 640px) {
     .ext-head { display: none; }
@@ -359,7 +362,7 @@
       <span class="hint">数据库 / 缓存在集群外时，生成 Service + Endpoints 指向外部地址</span>
     </div>
     <div class="ext-grid" id="externalGrid"><!-- JS 渲染 --></div>
-    <div class="ext-note">连接串可直接使用服务名访问集群外数据库，例如 <code>postgres.newapi.svc.cluster.local:5432</code>；填写地址后会自动生成 <code>SQL_DSN</code> / <code>LOG_SQL_DSN</code>。</div>
+    <div class="ext-note">连接串可直接使用服务名访问集群外数据库，例如 <code>postgres.newapi.svc.cluster.local:5432</code>；填写地址后会自动生成 <code>SQL_DSN</code> / <code>LOG_SQL_DSN</code>。外部地址支持逗号分隔多个 IP（生成多地址 Endpoints，适用于 Redis 集群等场景）。</div>
     <div class="dsn-box" id="dsnBox" style="display:none">
       <div class="dsn-head">
         <b>自动生成数据库 DSN</b>
@@ -367,6 +370,16 @@
       </div>
       <div class="dsn-grid" id="dsnGrid"><!-- JS 渲染 --></div>
       <div class="dsn-preview empty" id="dsnPreview" aria-live="polite"></div>
+    </div>
+
+    <div class="dsn-box" id="redisBox">
+      <div class="dsn-head">
+        <b>自动生成 Redis 连接串</b>
+        <label class="tgl"><input type="checkbox" id="redisAuto" data-r="auto" checked>自动写入 REDIS_CONN_STRING / REDIS_CLUSTER_ENABLED</label>
+        <button class="btn small" id="redisSeedImport" type="button" title="将「外部依赖 Service」中 Redis 行的多个 IP 转为逐节点 seed URL">从外部地址导入 seed</button>
+      </div>
+      <div class="dsn-grid" id="redisGrid"><!-- JS 渲染 --></div>
+      <div class="dsn-preview empty" id="redisPreview" aria-live="polite"></div>
     </div>
 
     <div class="panel-head" style="border-top:1px solid var(--line-soft);">
@@ -646,14 +659,27 @@ const DSN_DEFAULTS = {
   logDatabase: 'newapi_logs',
 };
 
+/* 自动生成 Redis 连接串的默认参数（拓扑纯手动选择：single / cluster） */
+const REDIS_DEFAULTS = {
+  auto: true,
+  topology: 'single',   // single 单节点 | cluster 集群
+  user: '',             // 可选用户名
+  password: '',         // 密码（URL 中按 encodeURIComponent 处理）
+  tls: false,           // true 时使用 rediss://
+  db: '',               // 仅单节点模式；>0 时拼接 ?db=N（集群不支持）
+  target: '',           // 单节点目标地址 host:port，留空时联动外部 Service 服务名
+  seeds: '',            // 集群 seed 列表，逗号/空白分隔 host:port
+};
+
 /* ================= 状态 ================= */
-const S = { basics: {}, toggles: {}, optional: {}, ext: {}, dsn: {}, env: {} };
+const S = { basics: {}, toggles: {}, optional: {}, ext: {}, dsn: {}, redis: {}, env: {} };
 BASICS.forEach(([k, , , d]) => S.basics[k] = d);
 TOGGLES.forEach(([k, , d]) => S.toggles[k] = d);
 OPTIONAL.forEach(([k, , , d]) => S.optional[k] = d);
 EXTERNAL.forEach(({ id, name, host, port, portName, enabled }) =>
   S.ext[id] = { enabled, name, host, port, portName });
 Object.assign(S.dsn, DSN_DEFAULTS);
+Object.assign(S.redis, REDIS_DEFAULTS);
 const STORE_KEY = 'k8s-gen-newapi-v1';
 
 function saveState() {
@@ -671,6 +697,7 @@ function loadState() {
       if (S.ext[id]) Object.assign(S.ext[id], data.ext[id] || {});
     });
     Object.assign(S.dsn, data.dsn || {});
+    Object.assign(S.redis, data.redis || {});
     Object.assign(S.env, data.env || {});
   } catch (e) {}
 }
@@ -688,6 +715,8 @@ function resetState() {
     S.ext[id] = { enabled, name, host, port, portName });
   S.dsn = {};
   Object.assign(S.dsn, DSN_DEFAULTS);
+  S.redis = {};
+  Object.assign(S.redis, REDIS_DEFAULTS);
   S.env = {};
 }
 
@@ -742,6 +771,18 @@ function applyConfig(data) {
     });
   }
 
+  const redis = data.redis || {};
+  Object.keys(REDIS_DEFAULTS).forEach(k => {
+    if (!Object.prototype.hasOwnProperty.call(redis, k)) return;
+    S.redis[k] = (k === 'auto' || k === 'tls') ? cfgBool(redis[k]) : cfgStr(redis[k]);
+  });
+  if (redis.prev && typeof redis.prev === 'object') {
+    S.redis.prev = {};
+    ['conn', 'flag'].forEach(k => {
+      if (Object.prototype.hasOwnProperty.call(redis.prev, k)) S.redis.prev[k] = cfgStr(redis.prev[k]);
+    });
+  }
+
   const env = data.env || {};
   Object.keys(env).forEach(k => {
     if (env[k] !== undefined && env[k] !== null) S.env[k] = cfgStr(env[k]);
@@ -755,6 +796,7 @@ function exportConfig() {
     optional: { ...S.optional },
     ext: JSON.parse(JSON.stringify(S.ext)),
     dsn: JSON.parse(JSON.stringify(S.dsn)),
+    redis: JSON.parse(JSON.stringify(S.redis)),
     env: { ...S.env },
   };
   download(appName() + '-k8s-generator-config.json', JSON.stringify(data, null, 2) + '\n', 'application/json;charset=utf-8');
@@ -806,6 +848,7 @@ function renderBasics() {
   renderOptional();
   renderExternal();
   renderDsn();
+  renderRedis();
 }
 
 function updateNodePortField() {
@@ -838,14 +881,17 @@ function renderOptional() {
 
 function renderExternal() {
   const head = `<div class="ext-head">
-    <span>启用</span><span>服务名（集群内 DNS）</span><span>外部地址（IP 或域名）</span><span>端口</span>
+    <span>启用</span><span>服务名（集群内 DNS）</span><span>外部地址（IP / 域名，多个 IP 逗号分隔）</span><span>端口</span>
   </div>`;
   document.getElementById('externalGrid').innerHTML = head + EXTERNAL.map(({ id, label }) => {
     const c = S.ext[id];
-    return `<div class="ext-row${c.enabled ? '' : ' off'}" data-xr="${id}">
+    const hosts = extHosts(id);
+    const badMix = hosts.length > 1 && hosts.some(h => !extIsIP(h));
+    const hostPh = id === 'redis' ? '10.0.0.11,10.0.0.12,10.0.0.13 或 redis.example.com' : '10.0.0.12 或 db.example.com';
+    return `<div class="ext-row${c.enabled ? '' : ' off'}${badMix ? ' invalid' : ''}" data-xr="${id}"${badMix ? ' title="多个外部地址仅支持 IP（Endpoints 语义），请去掉域名或改回单个地址"' : ''}>
       <label class="tgl"><input type="checkbox" data-x="${id}" data-xf="enabled"${c.enabled ? ' checked' : ''}>${label}</label>
       <input type="text" class="mono" data-x="${id}" data-xf="name" value="${escAttr(c.name)}" placeholder="${escAttr(label.toLowerCase())}" aria-label="${escAttr(label)} 服务名">
-      <input type="text" class="mono" data-x="${id}" data-xf="host" value="${escAttr(c.host)}" placeholder="10.0.0.12 或 db.example.com" aria-label="${escAttr(label)} 外部地址">
+      <input type="text" class="mono" data-x="${id}" data-xf="host" value="${escAttr(c.host)}" placeholder="${escAttr(hostPh)}" aria-label="${escAttr(label)} 外部地址">
       <input type="text" class="mono" data-x="${id}" data-xf="port" value="${escAttr(c.port)}" placeholder="${escAttr(c.port)}" aria-label="${escAttr(label)} 端口">
     </div>`;
   }).join('');
@@ -909,32 +955,39 @@ function dsnField(key, label, val, ph) {
 
 function renderDsn() {
   const box = document.getElementById('dsnBox');
-  if (!dsnDbTypes().length) { box.style.display = 'none'; return; }
+  const dbEnabled = dsnDbTypes().length > 0;
+  const chEnabled = !!(S.ext.clickhouse && S.ext.clickhouse.enabled);
+  if (!dbEnabled && !chEnabled) { box.style.display = 'none'; return; }
   box.style.display = '';
   const autoBox = document.getElementById('dsnAuto');
   if (autoBox) autoBox.checked = !!S.dsn.auto;
 
-  const type = resolveDsnDb();
-  const items = [
-    `<div class="fld"><label>数据库类型</label><select data-d="type" aria-label="数据库类型">` +
-      [['auto', '自动'], ['postgres', 'PostgreSQL'], ['mysql', 'MySQL']].map(([v, l]) =>
-        `<option value="${v}"${(S.dsn.type || 'auto') === v ? ' selected' : ''}>${l}</option>`).join('') +
-    `</select></div>`,
-    dsnField('user', '用户名', S.dsn.user, 'newapi'),
-    dsnField('password', '密码', S.dsn.password, '数据库密码'),
-    dsnField('database', '数据库名', S.dsn.database, 'newapi'),
-  ];
-  if (type === 'postgres') {
-    items.push(`<div class="fld"><label>SSL 模式</label><select data-d="ssl" aria-label="SSL 模式">` +
-      ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'].map(v =>
-        `<option value="${v}"${(S.dsn.ssl || 'disable') === v ? ' selected' : ''}>${v}</option>`).join('') +
-      `</select></div>`);
+  const items = [];
+  if (dbEnabled) {
+    const type = resolveDsnDb();
+    items.push(
+      `<div class="fld"><label>数据库类型</label><select data-d="type" aria-label="数据库类型">` +
+        [['auto', '自动'], ['postgres', 'PostgreSQL'], ['mysql', 'MySQL']].map(([v, l]) =>
+          `<option value="${v}"${(S.dsn.type || 'auto') === v ? ' selected' : ''}>${l}</option>`).join('') +
+      `</select></div>`,
+      dsnField('user', '用户名', S.dsn.user, 'newapi'),
+      dsnField('password', '密码', S.dsn.password, '数据库密码'),
+      dsnField('database', '数据库名', S.dsn.database, 'newapi'),
+    );
+    if (type === 'postgres') {
+      items.push(`<div class="fld"><label>SSL 模式</label><select data-d="ssl" aria-label="SSL 模式">` +
+        ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'].map(v =>
+          `<option value="${v}"${(S.dsn.ssl || 'disable') === v ? ' selected' : ''}>${v}</option>`).join('') +
+        `</select></div>`);
+    }
   }
   items.push(`<div class="fld"><label>日志库</label><select data-d="logMode" aria-label="日志库">` +
-    [['same', '同主库'], ['clickhouse', 'ClickHouse'], ['manual', '手动填写']].map(([v, l]) =>
+    [['same', dbEnabled ? '同主库' : '同主库（未启用外部数据库）'], ['clickhouse', 'ClickHouse'], ['manual', '手动填写']].map(([v, l]) =>
       `<option value="${v}"${(S.dsn.logMode || 'same') === v ? ' selected' : ''}>${l}</option>`).join('') +
     `</select></div>`);
   if (S.dsn.logMode === 'clickhouse') {
+    // 地址与「外部依赖 Service」中的 ClickHouse 行联动（见 onDsn 中的 logHost 处理）
+    items.push(dsnField('logHost', 'ClickHouse 地址', S.ext.clickhouse.host, '10.0.0.12 或 ch.example.com'));
     items.push(dsnField('logUser', 'ClickHouse 用户', S.dsn.logUser, 'default'));
     items.push(dsnField('logPassword', 'ClickHouse 密码', S.dsn.logPassword, ''));
     items.push(dsnField('logDatabase', 'ClickHouse 日志库', S.dsn.logDatabase, 'newapi_logs'));
@@ -952,38 +1005,32 @@ function updateDsnPreview() {
   else lines.push('SQL_DSN：请先填写外部数据库地址');
   if (S.dsn.logMode === 'manual') lines.push('LOG_SQL_DSN：手动填写（不会覆盖）');
   else if (log) lines.push(`LOG_SQL_DSN：${log}`);
-  else lines.push('LOG_SQL_DSN：请启用并填写外部 ClickHouse 地址');
+  else if (S.dsn.logMode === 'clickhouse') lines.push('LOG_SQL_DSN：请填写 ClickHouse 地址与日志库名');
+  else lines.push('LOG_SQL_DSN：请先填写外部数据库地址');
   const prev = document.getElementById('dsnPreview');
   if (!prev) return;
   prev.textContent = lines.join('\n');
-  prev.classList.toggle('empty', !sql);
+  prev.classList.toggle('empty', !sql && !log);
 }
 
 function syncAutoDsn() {
   const auto = !!S.dsn.auto;
-  const dbEnabled = dsnDbTypes().length > 0;
   const sql = buildSqlDsn();
   const log = S.dsn.logMode === 'same' ? sql : S.dsn.logMode === 'clickhouse' ? buildClickhouseDsn() : '';
 
   if (auto) {
     const prev = S.dsn.prev || {};
-    if (dbEnabled) {
-      if (sql) { S.env.SQL_DSN = sql; prev.sql = sql; }
-      else if (prev.sql && S.env.SQL_DSN === prev.sql) { delete S.env.SQL_DSN; delete prev.sql; }
-      if (S.dsn.logMode !== 'manual') {
-        if (log) { S.env.LOG_SQL_DSN = log; prev.log = log; }
-        else if (prev.log && S.env.LOG_SQL_DSN === prev.log) { delete S.env.LOG_SQL_DSN; delete prev.log; }
-      }
-      S.dsn.prev = prev;
-    } else {
-      if (prev.sql && S.env.SQL_DSN === prev.sql) delete S.env.SQL_DSN;
-      if (prev.log && S.env.LOG_SQL_DSN === prev.log && S.dsn.logMode !== 'manual') delete S.env.LOG_SQL_DSN;
-      delete S.dsn.prev;
+    if (sql) { S.env.SQL_DSN = sql; prev.sql = sql; }
+    else if (prev.sql && S.env.SQL_DSN === prev.sql) { delete S.env.SQL_DSN; delete prev.sql; }
+    if (S.dsn.logMode !== 'manual') {
+      if (log) { S.env.LOG_SQL_DSN = log; prev.log = log; }
+      else if (prev.log && S.env.LOG_SQL_DSN === prev.log) { delete S.env.LOG_SQL_DSN; delete prev.log; }
     }
+    S.dsn.prev = prev;
   }
 
-  const sqlRo = auto && dbEnabled && !!sql;
-  const logRo = auto && dbEnabled && S.dsn.logMode !== 'manual' && !!log;
+  const sqlRo = auto && !!sql;
+  const logRo = auto && S.dsn.logMode !== 'manual' && !!log;
   const sqlEl = document.querySelector('input[data-v="SQL_DSN"]');
   const logEl = document.querySelector('input[data-v="LOG_SQL_DSN"]');
   if (sqlEl) {
@@ -1004,14 +1051,154 @@ function syncAutoDsn() {
   saveState();
 }
 
-function setAutoHint(name, on) {
+function setAutoHint(name, on, suffix) {
   const row = document.querySelector(`.var-row[data-name="${name}"]`);
   if (!row) return;
   const desc = row.querySelector('.var-desc');
   if (!desc) return;
   if (!desc.dataset.base) desc.dataset.base = desc.textContent;
-  desc.textContent = on ? desc.dataset.base + '（由外部依赖自动生成）' : desc.dataset.base;
+  desc.textContent = on ? desc.dataset.base + (suffix || '（由外部依赖自动生成）') : desc.dataset.base;
   row.classList.toggle('auto-filled', on);
+}
+
+/* ============ 自动生成 Redis 连接串 ============ */
+function redisField(key, label, val, ph) {
+  return `<div class="fld"><label>${label}</label>
+    <input type="text" class="mono" data-r="${key}" value="${escAttr(val)}" placeholder="${escAttr(ph || '')}" aria-label="${escAttr(label)}">
+  </div>`;
+}
+
+function redisEnabledExt() {
+  const c = S.ext.redis;
+  return !!(c && c.enabled && extHosts('redis').length);
+}
+
+// 单节点默认地址：外部 Redis Service 的集群内 DNS 名称
+function redisSvcAddr() {
+  const c = S.ext.redis;
+  if (!c) return '';
+  const name = String(c.name || 'redis').trim() || 'redis';
+  const port = String(c.port).split(',')[0].trim() || '6379';
+  return `${name}.${nsName()}.svc.cluster.local:${port}`;
+}
+
+function redisSeedList() {
+  return String(S.redis.seeds || '').split(/[，,\s]+/).map(s => s.trim()).filter(Boolean);
+}
+
+// 生成单个 redis://（TLS 时 rediss://）URL；凭据按 URL 编码，无凭据时省略 @
+function redisUrl(addr) {
+  const scheme = S.redis.tls ? 'rediss' : 'redis';
+  const user = String(S.redis.user || '').trim();
+  const pass = String(S.redis.password || '');
+  const cred = (user || pass) ? encodeURIComponent(user) + ':' + encodeURIComponent(pass) + '@' : '';
+  return `${scheme}://${cred}${addr}`;
+}
+
+function buildRedisConn() {
+  if (S.redis.topology === 'cluster') {
+    // 集群：逐节点完整 seed URL 列表（多个 URL 自动触发后端集群模式）
+    const seeds = redisSeedList();
+    return seeds.length ? seeds.map(redisUrl).join(',') : '';
+  }
+  const addr = String(S.redis.target || '').trim() || (redisEnabledExt() ? redisSvcAddr() : '');
+  if (!addr) return '';
+  const db = parseInt(S.redis.db, 10);
+  return redisUrl(addr) + (db > 0 ? `?db=${db}` : '');
+}
+
+// 与 common/redis.go 启动校验一一对应的本地检查
+function redisValidate() {
+  const errs = [];
+  if (S.redis.topology === 'cluster') {
+    const seeds = redisSeedList();
+    if (!seeds.length) errs.push('集群模式：请填写至少一个 seed 地址（host:port，逗号分隔）');
+    if (seeds.some(s => s.includes('?') || s.includes('#'))) errs.push('seed 地址应为 host:port，不能携带 ?db= 等参数（集群不支持 SELECT，固定使用 db 0）');
+  } else {
+    if (!String(S.redis.target || '').trim() && !redisEnabledExt()) errs.push('单节点模式：请填写目标地址，或在「外部依赖 Service」中启用 Redis 行');
+    const raw = String(S.redis.db || '').trim();
+    if (raw !== '' && !(/^\d+$/.test(raw) && parseInt(raw, 10) <= 15)) errs.push('db 编号需为 0-15 的整数（集群模式不支持 SELECT）');
+  }
+  return errs;
+}
+
+function renderRedis() {
+  const autoBox = document.getElementById('redisAuto');
+  if (autoBox) autoBox.checked = !!S.redis.auto;
+  const items = [];
+  items.push(`<div class="fld"><label>部署拓扑</label><select data-r="topology" aria-label="部署拓扑">` +
+    [['single', '单节点'], ['cluster', '集群']].map(([v, l]) =>
+      `<option value="${v}"${(S.redis.topology || 'single') === v ? ' selected' : ''}>${l}</option>`).join('') +
+    `</select></div>`);
+  items.push(redisField('user', '用户名（可选）', S.redis.user, ''));
+  items.push(`<div class="fld"><label>密码</label><input type="password" class="mono" data-r="password" value="${escAttr(S.redis.password)}" placeholder="Redis 密码" aria-label="Redis 密码"></div>`);
+  items.push(`<div class="fld"><label>TLS（rediss://）</label><select data-r="tls" aria-label="TLS">` +
+    [['false', '不启用'], ['true', '启用']].map(([v, l]) =>
+      `<option value="${v}"${String(!!S.redis.tls) === v ? ' selected' : ''}>${l}</option>`).join('') +
+    `</select></div>`);
+  if (S.redis.topology === 'cluster') {
+    items.push(`<div class="fld fld-wide"><label>集群 seed 地址（逗号分隔 host:port，逐节点生成完整 seed URL）</label>
+      <textarea data-r="seeds" class="mono" rows="2" placeholder="10.0.0.11:6379, 10.0.0.12:6379, 10.0.0.13:6379" aria-label="集群 seed 地址">${escHtml(S.redis.seeds || '')}</textarea>
+    </div>`);
+  } else {
+    const extOn = redisEnabledExt();
+    items.push(redisField('target', '目标地址（host:port）', S.redis.target, extOn ? `留空用 ${redisSvcAddr()}` : '10.0.0.12:6379'));
+    items.push(redisField('db', 'db 编号（0-15）', S.redis.db, '0'));
+  }
+  document.getElementById('redisGrid').innerHTML = items.join('');
+}
+
+function updateRedisPreview(conn, errs) {
+  const prev = document.getElementById('redisPreview');
+  if (!prev) return;
+  // 预览打码：redis://user:****@host
+  const masked = conn ? conn.replace(/(\/\/[^:@/]*:)[^@]*@/g, '$1****@') : '';
+  const lines = [];
+  if (errs.length) lines.push(...errs.map(e => '✕ ' + e));
+  if (S.redis.topology === 'cluster') {
+    lines.push(`REDIS_CONN_STRING：${masked || '（待填写 seed 地址）'}`);
+    lines.push('REDIS_CLUSTER_ENABLED：true（强制集群模式，seed 自动发现其余节点）');
+    lines.push('提示：客户端发现拓扑后会直连各节点宣告的 IP，请确保 Pod 可路由到这些地址；REDIS_POOL_SIZE 为每节点连接数。');
+  } else {
+    lines.push(`REDIS_CONN_STRING：${masked || '（待填写目标地址）'}`);
+    lines.push('REDIS_CLUSTER_ENABLED：未设置（单节点，后端默认 false）');
+  }
+  prev.textContent = lines.join('\n');
+  prev.classList.toggle('err', errs.length > 0);
+  prev.classList.toggle('empty', !conn && !errs.length);
+}
+
+function syncAutoRedis() {
+  const conn = buildRedisConn();
+  const errs = redisValidate();
+  if (S.redis.auto) {
+    const autoPrev = S.redis.prev || {};
+    if (conn) { S.env.REDIS_CONN_STRING = conn; autoPrev.conn = conn; }
+    else if (autoPrev.conn && S.env.REDIS_CONN_STRING === autoPrev.conn) { delete S.env.REDIS_CONN_STRING; delete autoPrev.conn; }
+    if (S.redis.topology === 'cluster') { S.env.REDIS_CLUSTER_ENABLED = 'true'; autoPrev.flag = 'true'; }
+    else if (autoPrev.flag && S.env.REDIS_CLUSTER_ENABLED === autoPrev.flag) { delete S.env.REDIS_CLUSTER_ENABLED; delete autoPrev.flag; }
+    S.redis.prev = autoPrev;
+  }
+  const connRo = !!S.redis.auto && !!conn;
+  const flagRo = !!S.redis.auto && String(S.env.REDIS_CLUSTER_ENABLED || '') !== '';
+  const connEl = document.querySelector('input[data-v="REDIS_CONN_STRING"]');
+  if (connEl) {
+    const v = S.env.REDIS_CONN_STRING || '';
+    if (connEl.value !== v) connEl.value = v;
+    connEl.readOnly = connRo;
+    connEl.title = connRo ? '由「自动生成 Redis 连接串」面板生成' : '';
+  }
+  const flagEl = document.querySelector('select[data-v="REDIS_CLUSTER_ENABLED"]');
+  if (flagEl) {
+    const v = String(S.env.REDIS_CLUSTER_ENABLED || '');
+    if (flagEl.value !== v) flagEl.value = v;
+    flagEl.disabled = flagRo;
+    flagEl.title = flagRo ? '由「自动生成 Redis 连接串」面板生成' : '';
+  }
+  setAutoHint('REDIS_CONN_STRING', connRo, '（由 Redis 连接串面板自动生成）');
+  setAutoHint('REDIS_CLUSTER_ENABLED', flagRo, '（由 Redis 连接串面板自动生成）');
+  updateRedisPreview(conn, errs);
+  saveState();
 }
 
 function renderGroups() {
@@ -1222,6 +1409,13 @@ function extIsIP(host) {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':');
 }
 
+// 外部地址按逗号 / 空白拆分为多个地址（支持 Redis 集群等多节点场景）
+function extHosts(id) {
+  const c = S.ext[id];
+  if (!c) return [];
+  return String(c.host || '').split(/[，,\s]+/).map(s => s.trim()).filter(Boolean);
+}
+
 function enabledExternals() {
   return EXTERNAL.filter(d => {
     const c = S.ext[d.id];
@@ -1235,7 +1429,7 @@ function genExternalServices() {
   for (const d of enabledExternals()) {
     const c = S.ext[d.id];
     const name = String(c.name || d.name).trim() || d.name;
-    const host = String(c.host).trim();
+    const hosts = extHosts(d.id);
     const portName = String(c.portName || d.portName);
     let ports = String(c.port).split(',').map(p => parseInt(p, 10)).filter(p => p > 0);
     if (!ports.length) ports = [parseInt(d.port, 10)];
@@ -1251,6 +1445,42 @@ function genExternalServices() {
       `${ind(6)}protocol: TCP`,
     ].join('\n')).join('\n');
 
+    if (hosts.length > 1) {
+      // 多地址（如 Redis 集群）：全部为 IP 时生成一个 ClusterIP Service + 多地址 Endpoints；
+      // 混入域名时 Endpoints 无法表达，跳过生成（表单行已标红提示）
+      const ipHosts = hosts.filter(h => extIsIP(h));
+      if (ipHosts.length !== hosts.length) continue;
+      docs.push([
+        'apiVersion: v1', 'kind: Service',
+        'metadata:',
+        `${ind(2)}name: ${name}`,
+        `${ind(2)}namespace: ${ns}`,
+        ...labelLines,
+        'spec:',
+        `${ind(2)}type: ClusterIP`,
+        `${ind(2)}ports:`,
+        portLines(true),
+      ].join('\n'));
+      docs.push([
+        'apiVersion: v1', 'kind: Endpoints',
+        'metadata:',
+        `${ind(2)}name: ${name}`,
+        `${ind(2)}namespace: ${ns}`,
+        ...labelLines,
+        'subsets:',
+        `${ind(2)}- addresses:`,
+        ipHosts.map(h => `${ind(6)}- ip: ${yq(h)}`).join('\n'),
+        `${ind(4)}ports:`,
+        ports.map((p, i) => [
+          `${ind(6)}- name: ${i === 0 ? portName : 'port-' + p}`,
+          `${ind(8)}port: ${p}`,
+          `${ind(8)}protocol: TCP`,
+        ].join('\n')).join('\n'),
+      ].join('\n'));
+      continue;
+    }
+
+    const host = hosts[0] || String(c.host).trim();
     if (extIsIP(host)) {
       docs.push([
         'apiVersion: v1', 'kind: Service',
@@ -1373,7 +1603,7 @@ function genReadme(files) {
   if (secretFile) lines.push('- 敏感变量已写入 `' + secretFile.name + '`，Deployment 通过 `secretKeyRef` 引用；请勿将该文件提交到代码仓库。');
   else lines.push('- 敏感变量以明文写在 Deployment 的 `env` 中，建议生产环境改用 Secret（勾选生成器中的选项）。');
   if (files.some(f => f.name.endsWith('external-services.yaml'))) {
-    lines.push('- 集群外依赖（数据库 / 缓存等）由 `external-services.yaml` 提供：IP 地址生成 `Service + Endpoints`，域名生成 `ExternalName` Service；');
+    lines.push('- 集群外依赖（数据库 / 缓存等）由 `external-services.yaml` 提供：IP 地址生成 `Service + Endpoints`（支持逗号分隔多个 IP，生成多地址 Endpoints，适用于 Redis 集群），域名生成 `ExternalName` Service；');
     lines.push('  Pod 内直接用服务名访问，例如 `postgres.' + ns + '.svc.cluster.local:5432`' +
       (S.dsn.auto && buildSqlDsn() ? '，`SQL_DSN` 已自动使用该地址。' : '，可写入 `SQL_DSN`。'));
   }
@@ -1384,6 +1614,10 @@ function genReadme(files) {
   if (getenv('REDIS_CLUSTER_ENABLED') === 'true' ||
       (filled('REDIS_CONN_STRING') && redisConnStr.split(',').filter(s => s.trim()).length > 1)) {
     lines.push('- Redis 按集群模式连接：`REDIS_CONN_STRING` 中的地址作为 seed 节点，其余节点自动发现；集群模式不支持 `?db=`（固定使用 db 0），`REDIS_POOL_SIZE` 为每节点连接数。');
+    if (S.redis.topology === 'cluster' && S.redis.auto) {
+      lines.push('  seed 地址由生成器「自动生成 Redis 连接串」面板逐节点生成；可在面板中切换拓扑或关闭自动写入。');
+    }
+    lines.push('  注意：客户端发现集群拓扑后会直连各节点宣告的 IP，请确保 Pod 可路由到这些地址；集群外节点存在 NAT 时，需在 Redis 侧配置 `cluster-announce-ip` 为 Pod 可达地址。');
   }
   if (S.toggles.hpa) lines.push('- 已启用 HPA，Deployment 副本数由 HPA 自动管理。');
   const svcType = S.basics.svcType || 'ClusterIP';
@@ -1432,6 +1666,7 @@ function highlight(y) {
 let curIdx = 0;
 function update() {
   syncAutoDsn();
+  syncAutoRedis();
   const files = orderedFiles();
   curIdx = Math.min(curIdx, files.length - 1);
   const tabs = document.getElementById('tabs');
@@ -1636,13 +1871,54 @@ function bindEvents() {
   const onDsn = e => {
     const k = e.target.dataset.d;
     if (!k) return;
-    S.dsn[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (k === 'logHost') {
+      // ClickHouse 地址与「外部依赖 Service」中的 ClickHouse 行联动，填写后自动启用该行
+      S.ext.clickhouse.host = v;
+      if (String(v).trim() && !S.ext.clickhouse.enabled) {
+        S.ext.clickhouse.enabled = true;
+        const chk = document.querySelector('#externalGrid input[data-x="clickhouse"][data-xf="enabled"]');
+        if (chk) {
+          chk.checked = true;
+          const row = chk.closest('.ext-row');
+          if (row) row.classList.remove('off');
+        }
+      }
+      const host = document.querySelector('#externalGrid input[data-x="clickhouse"][data-xf="host"]');
+      if (host && host.value !== v) host.value = v;
+    } else {
+      S.dsn[k] = v;
+    }
     saveState();
     if (e.type === 'change') renderDsn();
     update();
   };
   dsnBox.addEventListener('input', onDsn);
   dsnBox.addEventListener('change', onDsn);
+  const redisBox = document.getElementById('redisBox');
+  const onRedis = e => {
+    const k = e.target.dataset.r;
+    if (!k) return;
+    S.redis[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    saveState();
+    if (e.type === 'change') renderRedis();
+    update();
+  };
+  redisBox.addEventListener('input', onRedis);
+  redisBox.addEventListener('change', onRedis);
+  document.getElementById('redisSeedImport').addEventListener('click', () => {
+    const hosts = extHosts('redis');
+    if (!hosts.length) { toast('请先在「外部依赖 Service」中填写 Redis 外部地址'); return; }
+    if (hosts.some(h => !extIsIP(h))) { toast('外部地址含域名：多个地址仅支持 IP，请检查 Redis 行'); return; }
+    // host 未带端口时补上外部行端口（首个端口），生成物更明确
+    const port = String(S.ext.redis.port).split(',')[0].trim() || '6379';
+    S.redis.seeds = hosts.map(h => h.includes(':') ? h : `${h}:${port}`).join(', ');
+    S.redis.topology = 'cluster';
+    saveState();
+    renderRedis();
+    update();
+    toast(`已导入 ${hosts.length} 个 seed 地址`);
+  });
   document.getElementById('searchInput').addEventListener('input', applyFilter);
   document.getElementById('onlyFilled').addEventListener('change', applyFilter);
 

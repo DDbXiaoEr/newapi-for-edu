@@ -201,7 +201,114 @@ func buildClusterOptions(conns []string) (*redis.ClusterOptions, error) {
 		}
 		opt.Addrs = append(opt.Addrs, parsed.Addr)
 	}
+	// go-redis v8's built-in CLUSTER SLOTS parser only understands the Redis 6
+	// reply format; Redis 7 appends an extra element to every node entry, which
+	// makes it fail with "got 4 elements in cluster info address, expected 2 or
+	// 3". Override the parser so both formats work.
+	opt.ClusterSlots = newClusterSlotsHook(opt)
 	return opt, nil
+}
+
+// newClusterSlotsHook returns a go-redis ClusterSlots hook that fetches the
+// cluster topology with a raw CLUSTER SLOTS command against the seed
+// addresses. Each call tries the seeds in order with a short-lived
+// connection, so an unreachable seed does not block topology discovery.
+// Credentials and TLS are inherited from the cluster options.
+func newClusterSlotsHook(opt *redis.ClusterOptions) func(ctx context.Context) ([]redis.ClusterSlot, error) {
+	return func(ctx context.Context) ([]redis.ClusterSlot, error) {
+		var firstErr error
+		for _, addr := range opt.Addrs {
+			client := redis.NewClient(&redis.Options{
+				Addr:        addr,
+				Username:    opt.Username,
+				Password:    opt.Password,
+				TLSConfig:   opt.TLSConfig,
+				DialTimeout: 3 * time.Second,
+				MaxRetries:  -1,
+			})
+			reply, err := client.Do(ctx, "CLUSTER", "SLOTS").Result()
+			_ = client.Close()
+			if err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				continue
+			}
+			slots, err := parseClusterSlotsReply(reply)
+			if err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				continue
+			}
+			return slots, nil
+		}
+		if firstErr == nil {
+			firstErr = errors.New("no cluster seed address is reachable")
+		}
+		return nil, firstErr
+	}
+}
+
+// parseClusterSlotsReply parses the reply of CLUSTER SLOTS into go-redis slot
+// ranges. The built-in go-redis v8 parser only understands the Redis 6 node
+// format ([ip, port, id]); Redis 7 appends an extra element to every node
+// entry, so this parser accepts node entries with two or more fields and
+// ignores any extras.
+func parseClusterSlotsReply(reply interface{}) ([]redis.ClusterSlot, error) {
+	ranges, ok := reply.([]interface{})
+	if !ok {
+		return nil, fmt.Errorf("unexpected CLUSTER SLOTS reply type: %T", reply)
+	}
+	slots := make([]redis.ClusterSlot, 0, len(ranges))
+	for _, rangeEntry := range ranges {
+		items, ok := rangeEntry.([]interface{})
+		if !ok || len(items) < 3 {
+			return nil, fmt.Errorf("unexpected CLUSTER SLOTS range entry: %v", rangeEntry)
+		}
+		start, err := replyAsInt(items[0])
+		if err != nil {
+			return nil, fmt.Errorf("invalid CLUSTER SLOTS start %v: %w", items[0], err)
+		}
+		end, err := replyAsInt(items[1])
+		if err != nil {
+			return nil, fmt.Errorf("invalid CLUSTER SLOTS end %v: %w", items[1], err)
+		}
+		nodes := make([]redis.ClusterNode, 0, len(items)-2)
+		for _, nodeEntry := range items[2:] {
+			fields, ok := nodeEntry.([]interface{})
+			if !ok || len(fields) < 2 {
+				return nil, fmt.Errorf("unexpected CLUSTER SLOTS node entry: %v", nodeEntry)
+			}
+			ip, _ := fields[0].(string)
+			port, err := replyAsInt(fields[1])
+			if err != nil {
+				return nil, fmt.Errorf("invalid CLUSTER SLOTS port %v: %w", fields[1], err)
+			}
+			node := redis.ClusterNode{Addr: fmt.Sprintf("%s:%d", ip, port)}
+			if len(fields) > 2 {
+				node.ID, _ = fields[2].(string)
+			}
+			nodes = append(nodes, node)
+		}
+		slots = append(slots, redis.ClusterSlot{Start: start, End: end, Nodes: nodes})
+	}
+	if len(slots) == 0 {
+		return nil, errors.New("CLUSTER SLOTS reply contains no slot ranges")
+	}
+	return slots, nil
+}
+
+// replyAsInt converts a RESP integer reply (or its string form) to an int.
+func replyAsInt(value interface{}) (int, error) {
+	switch v := value.(type) {
+	case int64:
+		return int(v), nil
+	case string:
+		return strconv.Atoi(v)
+	default:
+		return 0, fmt.Errorf("unexpected type %T", value)
+	}
 }
 
 func ParseRedisOption() *redis.Options {
