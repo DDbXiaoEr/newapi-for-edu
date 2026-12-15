@@ -7167,6 +7167,9 @@
     "optional/path": "可选/路径",
     "Access key ID": "访问密钥 ID",
     "https://s3.example.com": "https://s3.example.com",
-    "task-artifacts": "task-artifacts"
+    "task-artifacts": "task-artifacts",
+    "Max API keys per user": "每个用户的最大 API Key 数量",
+    "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "可选的用户分组到每用户最大 API Key 数量的 JSON 映射。留空或 0 表示不限制。",
+    "Expected a JSON object mapping group names to non-negative integers": "应为分组名称到非负整数的 JSON 对象"
   }
 }

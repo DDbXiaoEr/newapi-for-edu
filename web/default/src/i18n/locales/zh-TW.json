@@ -7158,6 +7158,9 @@
     "optional/path": "optional/path",
     "Access key ID": "Access key ID",
     "https://s3.example.com": "https://s3.example.com",
-    "task-artifacts": "task-artifacts"
+    "task-artifacts": "task-artifacts",
+    "Max API keys per user": "每個用戶的最大 API Key 數量",
+    "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "可選的用戶分組到每用戶最大 API Key 數量的 JSON 對應。留空或 0 表示不限制。",
+    "Expected a JSON object mapping group names to non-negative integers": "應為分組名稱到非負整數的 JSON 物件"
   }
 }

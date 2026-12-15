@@ -7158,6 +7158,9 @@
     "optional/path": "optional/path",
     "Access key ID": "Access key ID",
     "https://s3.example.com": "https://s3.example.com",
-    "task-artifacts": "task-artifacts"
+    "task-artifacts": "task-artifacts",
+    "Max API keys per user": "Nombre maximal de clés API par utilisateur",
+    "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "Objet JSON facultatif associant un groupe d’utilisateurs au nombre maximal de clés API par utilisateur. Vide ou 0 signifie illimité.",
+    "Expected a JSON object mapping group names to non-negative integers": "Objet JSON attendu associant les noms de groupe à des entiers non négatifs"
   }
 }
