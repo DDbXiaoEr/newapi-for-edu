@@ -7223,6 +7223,9 @@
     "SP header written to every usage log for this account, for example Shib-uid or Shib-affiliation.": "SP header written to every usage log for this account, for example Shib-uid or Shib-affiliation.",
     "Shibboleth Attribute": "Shibboleth Attribute",
     "Refresh groups": "Refresh groups",
-    "Too many sign-in attempts. Please wait a few minutes and try again.": "Too many sign-in attempts. Please wait a few minutes and try again."
+    "Too many sign-in attempts. Please wait a few minutes and try again.": "Too many sign-in attempts. Please wait a few minutes and try again.",
+    "Max API keys per user": "Max API keys per user",
+    "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.",
+    "Expected a JSON object mapping group names to non-negative integers": "Expected a JSON object mapping group names to non-negative integers"
   }
 }

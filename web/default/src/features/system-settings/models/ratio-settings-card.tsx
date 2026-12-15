@@ -131,6 +131,16 @@ const createModelSchema = (t: Translate) =>
     PluginBillingExpr: createJsonStringField(t),
   })
 
+function isNonNegativeIntegerGroupMap(parsed: unknown) {
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return false
+  }
+  return Object.values(parsed).every(
+    (value) =>
+      typeof value === 'number' && Number.isInteger(value) && value >= 0
+  )
+}
+
 const createGroupSchema = (t: Translate) =>
   z.object({
     GroupRatio: createJsonStringField(t),
@@ -146,6 +156,11 @@ const createGroupSchema = (t: Translate) =>
     MaxTokenAutoGroups: positiveIntegerSchema(t('Enter a positive integer')),
     DefaultUseAutoGroup: z.boolean(),
     GroupSpecialUsableGroup: createJsonStringField(t),
+    GroupMaxUserTokens: createJsonStringField(t, {
+      predicate: isNonNegativeIntegerGroupMap,
+      predicateMessage:
+        'Expected a JSON object mapping group names to non-negative integers',
+    }),
   })
 
 type ModelFormValues = z.infer<ReturnType<typeof createModelSchema>>
@@ -254,6 +269,7 @@ export function RatioSettingsCard({
     GroupSpecialUsableGroup: normalizeJsonString(
       groupDefaults.GroupSpecialUsableGroup
     ),
+    GroupMaxUserTokens: normalizeJsonString(groupDefaults.GroupMaxUserTokens),
   })
   const modelSchema = useMemo(() => createModelSchema(t), [t])
   const groupSchema = useMemo(() => createGroupSchema(t), [t])
@@ -291,6 +307,9 @@ export function RatioSettingsCard({
       AutoGroups: formatJsonForTextarea(groupDefaults.AutoGroups),
       GroupSpecialUsableGroup: formatJsonForTextarea(
         groupDefaults.GroupSpecialUsableGroup
+      ),
+      GroupMaxUserTokens: formatJsonForTextarea(
+        groupDefaults.GroupMaxUserTokens
       ),
     },
   })
@@ -344,6 +363,7 @@ export function RatioSettingsCard({
       GroupSpecialUsableGroup: normalizeJsonString(
         groupDefaults.GroupSpecialUsableGroup
       ),
+      GroupMaxUserTokens: normalizeJsonString(groupDefaults.GroupMaxUserTokens),
     }
 
     groupForm.reset({
@@ -355,6 +375,9 @@ export function RatioSettingsCard({
       AutoGroups: formatJsonForTextarea(groupDefaults.AutoGroups),
       GroupSpecialUsableGroup: formatJsonForTextarea(
         groupDefaults.GroupSpecialUsableGroup
+      ),
+      GroupMaxUserTokens: formatJsonForTextarea(
+        groupDefaults.GroupMaxUserTokens
       ),
     })
   }, [groupDefaults, groupForm])
@@ -422,12 +445,14 @@ export function RatioSettingsCard({
         GroupSpecialUsableGroup: normalizeJsonString(
           values.GroupSpecialUsableGroup
         ),
+        GroupMaxUserTokens: normalizeJsonString(values.GroupMaxUserTokens),
       }
 
-      // Map form field names to API keys (most are 1:1, except GroupSpecialUsableGroup)
+      // Map form field names to API keys (most are 1:1, except registered group settings)
       const apiKeyMap: Record<string, string> = {
         GroupSpecialUsableGroup:
           'group_ratio_setting.group_special_usable_group',
+        GroupMaxUserTokens: 'group_ratio_setting.group_max_user_tokens',
       }
 
       const updates = (

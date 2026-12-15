@@ -51,6 +51,7 @@ const emptyGroupDefaults = {
   MaxTokenAutoGroups: 5,
   DefaultUseAutoGroup: false,
   GroupSpecialUsableGroup: '{}',
+  GroupMaxUserTokens: '{}',
 }
 
 const BILLING_SECTIONS = [

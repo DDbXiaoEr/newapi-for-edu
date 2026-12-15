@@ -20,6 +20,8 @@ import (
 	"gorm.io/gorm"
 )
 
+const retiredTokenSettingOptionKey = "token_setting.max_user_tokens"
+
 type Option struct {
 	Key   string `json:"key" gorm:"primaryKey"`
 	Value string `json:"value"`
@@ -257,6 +259,9 @@ func validateOptionValue(key string, value string) error {
 	if key == "MaxTokenAutoGroups" {
 		return setting.ValidateMaxTokenAutoGroups(value)
 	}
+	if key == "group_ratio_setting.group_max_user_tokens" {
+		return ratio_setting.ValidateGroupMaxUserTokensJSONString(value)
+	}
 	if key == "AboutContentType" {
 		return validateAboutContentType(value)
 	}
@@ -382,7 +387,7 @@ func UpdateOptionsBulk(values map[string]string) error {
 }
 
 func updateOptionMap(key string, value string) (err error) {
-	if key == retiredThemeOptionKey || key == legacyAccessTokenRetireAtKey {
+	if key == retiredThemeOptionKey || key == legacyAccessTokenRetireAtKey || key == retiredTokenSettingOptionKey {
 		common.OptionMapRWMutex.Lock()
 		delete(common.OptionMap, key)
 		common.OptionMapRWMutex.Unlock()
