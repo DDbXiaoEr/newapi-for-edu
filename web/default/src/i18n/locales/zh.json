@@ -7223,6 +7223,9 @@
     "SP header written to every usage log for this account, for example Shib-uid or Shib-affiliation.": "写入该用户每条使用日志的 SP 请求头，例如 Shib-uid 或 Shib-affiliation。",
     "Shibboleth Attribute": "统一身份认证属性",
     "Refresh groups": "刷新分组",
-    "Too many sign-in attempts. Please wait a few minutes and try again.": "登录尝试过于频繁，请等待几分钟后再试。"
+    "Too many sign-in attempts. Please wait a few minutes and try again.": "登录尝试过于频繁，请等待几分钟后再试。",
+    "Max API keys per user": "每个用户的最大 API Key 数量",
+    "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "可选的用户分组到每用户最大 API Key 数量的 JSON 映射。留空或 0 表示不限制。",
+    "Expected a JSON object mapping group names to non-negative integers": "应为分组名称到非负整数的 JSON 对象"
   }
 }
