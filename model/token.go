@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
-	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/bytedance/gopkg/util/gopool"
 	"gorm.io/gorm"
 )
@@ -172,6 +172,16 @@ func validateLikePattern(input string) error {
 const searchHardLimit = 100
 
 func SearchUserTokens(userId int, keyword string, token string, offset int, limit int) (tokens []*Token, total int64, err error) {
+	maxTokens := 0
+	if userGroup, groupErr := GetUserGroup(userId, false); groupErr != nil {
+		common.SysLog("failed to get user group for token search: " + groupErr.Error())
+	} else {
+		maxTokens = ratio_setting.GetGroupMaxUserTokens(userGroup)
+	}
+	return SearchUserTokensWithMaxTokens(userId, keyword, token, offset, limit, maxTokens)
+}
+
+func SearchUserTokensWithMaxTokens(userId int, keyword string, token string, offset int, limit int, maxTokens int) (tokens []*Token, total int64, err error) {
 	// model 层强制截断
 	if limit <= 0 || limit > searchHardLimit {
 		limit = searchHardLimit
@@ -185,9 +195,8 @@ func SearchUserTokens(userId int, keyword string, token string, offset int, limi
 	}
 
 	// 超量用户（令牌数超过上限）只允许精确搜索，禁止模糊搜索
-	maxTokens := operation_setting.GetMaxUserTokens()
 	hasFuzzy := strings.Contains(keyword, "%") || strings.Contains(token, "%")
-	if hasFuzzy {
+	if hasFuzzy && maxTokens > 0 {
 		count, err := CountUserTokens(userId)
 		if err != nil {
 			common.SysLog("failed to count user tokens: " + err.Error())
@@ -216,8 +225,12 @@ func SearchUserTokens(userId int, keyword string, token string, offset int, limi
 		baseQuery = baseQuery.Where(commonKeyCol+" LIKE ? ESCAPE '!'", tokenPattern)
 	}
 
-	// 先查匹配总数（用于分页，受 maxTokens 上限保护，避免全表 COUNT）
-	err = baseQuery.Limit(maxTokens).Count(&total).Error
+	// 先查匹配总数（用于分页，受分组 maxTokens 上限保护，避免全表 COUNT）
+	if maxTokens > 0 {
+		err = baseQuery.Limit(maxTokens).Count(&total).Error
+	} else {
+		err = baseQuery.Count(&total).Error
+	}
 	if err != nil {
 		common.SysError("failed to count search tokens: " + err.Error())
 		return nil, 0, errors.New("搜索令牌失败")
