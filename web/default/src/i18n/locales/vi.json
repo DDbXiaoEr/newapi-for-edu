@@ -7158,6 +7158,9 @@
     "optional/path": "optional/path",
     "Access key ID": "Access key ID",
     "https://s3.example.com": "https://s3.example.com",
-    "task-artifacts": "task-artifacts"
+    "task-artifacts": "task-artifacts",
+    "Max API keys per user": "Số API key tối đa mỗi người dùng",
+    "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "Bản đồ JSON tùy chọn từ nhóm người dùng đến số API key tối đa mỗi người dùng. Trống hoặc 0 nghĩa là không giới hạn.",
+    "Expected a JSON object mapping group names to non-negative integers": "Cần một đối tượng JSON ánh xạ tên nhóm đến các số nguyên không âm"
   }
 }

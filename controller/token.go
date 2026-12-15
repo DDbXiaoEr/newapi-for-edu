@@ -12,7 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
-	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
@@ -110,7 +110,13 @@ func SearchTokens(c *gin.Context) {
 
 	pageInfo := common.GetPageQuery(c)
 
-	tokens, total, err := model.SearchUserTokens(userId, keyword, token, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	userGroup, err := getTokenRequestUserGroup(c)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	maxTokens := ratio_setting.GetGroupMaxUserTokens(userGroup)
+	tokens, total, err := model.SearchUserTokensWithMaxTokens(userId, keyword, token, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), maxTokens)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -298,24 +304,26 @@ func AddToken(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgTokenDailyQuotaExceedTotal)
 		return
 	}
-	// 检查用户令牌数量是否已达上限
-	maxTokens := operation_setting.GetMaxUserTokens()
-	count, err := model.CountUserTokens(c.GetInt("id"))
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	if int(count) >= maxTokens {
-		c.JSON(http.StatusOK, gin.H{
-			"success": false,
-			"message": fmt.Sprintf("已达到最大令牌数量限制 (%d)", maxTokens),
-		})
-		return
-	}
 	userGroup, err := getTokenRequestUserGroup(c)
 	if err != nil {
 		common.ApiError(c, err)
 		return
+	}
+	// 检查当前用户分组是否已达到最大令牌数量限制
+	maxTokens := ratio_setting.GetGroupMaxUserTokens(userGroup)
+	if maxTokens > 0 {
+		count, err := model.CountUserTokens(c.GetInt("id"))
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if int(count) >= maxTokens {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": fmt.Sprintf("已达到最大令牌数量限制 (%d)", maxTokens),
+			})
+			return
+		}
 	}
 	token.Group = userGroup
 	token.CrossGroupRetry = false
