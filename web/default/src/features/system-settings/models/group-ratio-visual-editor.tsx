@@ -102,6 +102,7 @@ type GroupRatioVisualEditorProps = {
   autoGroups: string
   maxTokenAutoGroupsField: ReactNode
   groupSpecialUsableGroup: string
+  groupMaxUserTokens: string
   onChange: (field: string, value: string) => void
 }
 
@@ -110,6 +111,7 @@ type GroupPricingRow = {
   name: string
   ratio: string
   topupRatio: string
+  maxUserTokens: string
   selectable: boolean
   description: string
 }
@@ -156,18 +158,32 @@ function parseNestedRatioMap(
   })
 }
 
+function parseGroupMaxUserTokens(value: string): Record<string, number> {
+  const parsed = parseRatioMap(value)
+  const result: Record<string, number> = {}
+  for (const [name, maxTokens] of Object.entries(parsed)) {
+    if (Number.isInteger(maxTokens) && maxTokens > 0) {
+      result[name] = maxTokens
+    }
+  }
+  return result
+}
+
 function buildGroupPricingRows(
   groupRatio: string,
   userUsableGroups: string,
-  topupGroupRatio: string
+  topupGroupRatio: string,
+  groupMaxUserTokens: string
 ): GroupPricingRow[] {
   const ratioMap = parseRatioMap(groupRatio)
   const usableMap = parseUsableMap(userUsableGroups)
   const topupMap = parseRatioMap(topupGroupRatio)
+  const maxUserTokensMap = parseGroupMaxUserTokens(groupMaxUserTokens)
   const names = new Set([
     ...Object.keys(ratioMap),
     ...Object.keys(usableMap),
     ...Object.keys(topupMap),
+    ...Object.keys(maxUserTokensMap),
   ])
 
   return [...names].map((name) => ({
@@ -175,6 +191,9 @@ function buildGroupPricingRows(
     name,
     ratio: String(normalizeRatio(ratioMap[name])),
     topupRatio: Object.hasOwn(topupMap, name) ? String(topupMap[name]) : '',
+    maxUserTokens: Object.hasOwn(maxUserTokensMap, name)
+      ? String(maxUserTokensMap[name])
+      : '',
     selectable: Object.hasOwn(usableMap, name),
     description: String(usableMap[name] ?? ''),
   }))
@@ -184,6 +203,7 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
   const groupRatio: Record<string, number> = {}
   const userUsableGroups: Record<string, string> = {}
   const topupGroupRatio: Record<string, number> = {}
+  const groupMaxUserTokens: Record<string, number> = {}
 
   for (const row of rows) {
     const name = row.name.trim()
@@ -196,12 +216,20 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
     if (topup !== '' && Number.isFinite(Number(topup))) {
       topupGroupRatio[name] = Number(topup)
     }
+    const maxUserTokens = row.maxUserTokens.trim()
+    if (maxUserTokens !== '') {
+      const parsedMaxUserTokens = Number(maxUserTokens)
+      if (Number.isInteger(parsedMaxUserTokens) && parsedMaxUserTokens > 0) {
+        groupMaxUserTokens[name] = parsedMaxUserTokens
+      }
+    }
   }
 
   return {
     GroupRatio: JSON.stringify(groupRatio, null, 2),
     UserUsableGroups: JSON.stringify(userUsableGroups, null, 2),
     TopupGroupRatio: JSON.stringify(topupGroupRatio, null, 2),
+    GroupMaxUserTokens: JSON.stringify(groupMaxUserTokens, null, 2),
   }
 }
 
@@ -211,18 +239,21 @@ function groupPricingSignature(rows: GroupPricingRow[]): string {
     groupRatio: parseRatioMap(serialized.GroupRatio),
     userUsableGroups: parseUsableMap(serialized.UserUsableGroups),
     topupGroupRatio: parseRatioMap(serialized.TopupGroupRatio),
+    groupMaxUserTokens: parseGroupMaxUserTokens(serialized.GroupMaxUserTokens),
   })
 }
 
 function sourceGroupPricingSignature(
   groupRatio: string,
   userUsableGroups: string,
-  topupGroupRatio: string
+  topupGroupRatio: string,
+  groupMaxUserTokens: string
 ): string {
   return JSON.stringify({
     groupRatio: parseRatioMap(groupRatio),
     userUsableGroups: parseUsableMap(userUsableGroups),
     topupGroupRatio: parseRatioMap(topupGroupRatio),
+    groupMaxUserTokens: parseGroupMaxUserTokens(groupMaxUserTokens),
   })
 }
 
@@ -277,6 +308,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   autoGroups,
   maxTokenAutoGroupsField,
   groupSpecialUsableGroup,
+  groupMaxUserTokens,
   onChange,
 }: GroupRatioVisualEditorProps) {
   const { t, i18n } = useTranslation()
@@ -287,16 +319,18 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
     const ratioMap = parseRatioMap(groupRatio)
     const usableMap = parseUsableMap(userUsableGroups)
     const topupMap = parseRatioMap(topupGroupRatio)
+    const maxUserTokensMap = parseGroupMaxUserTokens(groupMaxUserTokens)
     const names = new Set([
       ...Object.keys(ratioMap),
       ...Object.keys(usableMap),
       ...Object.keys(topupMap),
+      ...Object.keys(maxUserTokensMap),
     ])
     return [...names].map((name) => ({
       name,
       ratio: normalizeRatio(ratioMap[name]),
     }))
-  }, [groupRatio, userUsableGroups, topupGroupRatio])
+  }, [groupRatio, userUsableGroups, topupGroupRatio, groupMaxUserTokens])
 
   const registryNames = useMemo(
     () => registry.map((entry) => entry.name),
@@ -370,6 +404,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
           groupRatio={groupRatio}
           userUsableGroups={userUsableGroups}
           topupGroupRatio={topupGroupRatio}
+          groupMaxUserTokens={groupMaxUserTokens}
           onChange={onChange}
           onShowDetail={setDetailGroup}
         />
@@ -466,6 +501,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
         groupGroupRatio={groupGroupRatio}
         autoGroups={autoGroupsList}
         groupSpecialUsableGroup={groupSpecialUsableGroup}
+        groupMaxUserTokens={groupMaxUserTokens}
       />
     </Tabs>
   )
@@ -475,6 +511,7 @@ type GroupPricingTableProps = {
   groupRatio: string
   userUsableGroups: string
   topupGroupRatio: string
+  groupMaxUserTokens: string
   onChange: (field: string, value: string) => void
   onShowDetail: (name: string) => void
 }
@@ -483,20 +520,27 @@ function GroupPricingTable({
   groupRatio,
   userUsableGroups,
   topupGroupRatio,
+  groupMaxUserTokens,
   onChange,
   onShowDetail,
 }: GroupPricingTableProps) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<GroupPricingRow[]>(() =>
-    buildGroupPricingRows(groupRatio, userUsableGroups, topupGroupRatio)
+    buildGroupPricingRows(
+      groupRatio,
+      userUsableGroups,
+      topupGroupRatio,
+      groupMaxUserTokens
+    )
   )
 
   useEffect(() => {
     const incomingSignature = sourceGroupPricingSignature(
       groupRatio,
       userUsableGroups,
-      topupGroupRatio
+      topupGroupRatio,
+      groupMaxUserTokens
     )
     setRows((currentRows) => {
       if (groupPricingSignature(currentRows) === incomingSignature) {
@@ -505,10 +549,11 @@ function GroupPricingTable({
       return buildGroupPricingRows(
         groupRatio,
         userUsableGroups,
-        topupGroupRatio
+        topupGroupRatio,
+        groupMaxUserTokens
       )
     })
-  }, [groupRatio, userUsableGroups, topupGroupRatio])
+  }, [groupRatio, userUsableGroups, topupGroupRatio, groupMaxUserTokens])
 
   const emitRows = useCallback(
     (nextRows: GroupPricingRow[]) => {
@@ -517,6 +562,7 @@ function GroupPricingTable({
       onChange('GroupRatio', serialized.GroupRatio)
       onChange('UserUsableGroups', serialized.UserUsableGroups)
       onChange('TopupGroupRatio', serialized.TopupGroupRatio)
+      onChange('GroupMaxUserTokens', serialized.GroupMaxUserTokens)
     },
     [onChange]
   )
@@ -549,6 +595,7 @@ function GroupPricingTable({
         name,
         ratio: '1',
         topupRatio: '',
+        maxUserTokens: '',
         selectable: true,
         description: '',
       },
@@ -626,7 +673,7 @@ function GroupPricingTable({
             )}
           </InputGroup>
           <StaticDataTable
-            tableClassName='min-w-[760px]'
+            tableClassName='min-w-[880px]'
             tableProps={{ 'aria-label': t('Pricing groups') }}
             data={visibleRows}
             getRowKey={(row) => row._id}
@@ -699,6 +746,24 @@ function GroupPricingTable({
                     placeholder={t('Not set')}
                     onChange={(event) =>
                       updateRow(row._id, 'topupRatio', event.target.value)
+                    }
+                  />
+                ),
+              },
+              {
+                id: 'max-user-tokens',
+                header: t('Max API keys per user'),
+                className: 'w-32',
+                cell: (row) => (
+                  <Input
+                    type='number'
+                    min={0}
+                    step={1}
+                    value={row.maxUserTokens}
+                    aria-label={t('Max API keys per user')}
+                    placeholder={t('Unlimited')}
+                    onChange={(event) =>
+                      updateRow(row._id, 'maxUserTokens', event.target.value)
                     }
                   />
                 ),
@@ -1263,6 +1328,7 @@ type GroupDetailSheetProps = {
   groupGroupRatio: string
   autoGroups: string[]
   groupSpecialUsableGroup: string
+  groupMaxUserTokens: string
 }
 
 type VisibilityRule = {
@@ -1294,6 +1360,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
     const entry = props.registry.find((item) => item.name === name)
     const topupMap = parseRatioMap(props.topupGroupRatio)
     const usableMap = parseUsableMap(props.userUsableGroups)
+    const maxUserTokensMap = parseGroupMaxUserTokens(props.groupMaxUserTokens)
     const overrideMap = parseNestedRatioMap(props.groupGroupRatio)
     const specialMap = safeJsonParse<Record<string, Record<string, string>>>(
       props.groupSpecialUsableGroup,
@@ -1333,6 +1400,9 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
     return {
       ratio: entry?.ratio,
       topupRatio: Object.hasOwn(topupMap, name) ? String(topupMap[name]) : null,
+      maxUserTokens: Object.hasOwn(maxUserTokensMap, name)
+        ? String(maxUserTokensMap[name])
+        : null,
       selectable: Object.hasOwn(usableMap, name),
       description: String(usableMap[name] ?? ''),
       incomingOverrides,
@@ -1348,6 +1418,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
     props.groupGroupRatio,
     props.autoGroups,
     props.groupSpecialUsableGroup,
+    props.groupMaxUserTokens,
   ])
 
   return (
@@ -1379,6 +1450,14 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   <dt className='text-muted-foreground'>{t('Top-up ratio')}</dt>
                   <dd className='font-medium'>
                     {detail.topupRatio ?? t('Not set')}
+                  </dd>
+                </div>
+                <div className='flex justify-between'>
+                  <dt className='text-muted-foreground'>
+                    {t('Max API keys per user')}
+                  </dt>
+                  <dd className='font-medium'>
+                    {detail.maxUserTokens ?? t('Unlimited')}
                   </dd>
                 </div>
                 <div className='flex justify-between'>

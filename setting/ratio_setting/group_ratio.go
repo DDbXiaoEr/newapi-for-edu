@@ -3,6 +3,7 @@ package ratio_setting
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -27,10 +28,13 @@ var groupGroupRatioMap = types.NewRWMap[string, map[string]float64]()
 
 var defaultGroupSpecialUsableGroup = map[string]map[string]string{}
 
+var defaultGroupMaxUserTokens = map[string]int{}
+
 type GroupRatioSetting struct {
 	GroupRatio              *types.RWMap[string, float64]            `json:"group_ratio"`
 	GroupGroupRatio         *types.RWMap[string, map[string]float64] `json:"group_group_ratio"`
 	GroupSpecialUsableGroup *types.RWMap[string, map[string]string]  `json:"group_special_usable_group"`
+	GroupMaxUserTokens      *types.RWMap[string, int]                `json:"group_max_user_tokens"`
 }
 
 var groupRatioSetting GroupRatioSetting
@@ -39,11 +43,15 @@ func init() {
 	groupSpecialUsableGroup := types.NewRWMap[string, map[string]string]()
 	groupSpecialUsableGroup.AddAll(defaultGroupSpecialUsableGroup)
 
+	groupMaxUserTokens := types.NewRWMap[string, int]()
+	groupMaxUserTokens.AddAll(defaultGroupMaxUserTokens)
+
 	groupRatioMap.AddAll(defaultGroupRatio)
 	groupGroupRatioMap.AddAll(defaultGroupGroupRatio)
 
 	groupRatioSetting = GroupRatioSetting{
 		GroupSpecialUsableGroup: groupSpecialUsableGroup,
+		GroupMaxUserTokens:      groupMaxUserTokens,
 		GroupRatio:              groupRatioMap,
 		GroupGroupRatio:         groupGroupRatioMap,
 	}
@@ -55,6 +63,10 @@ func GetGroupRatioSetting() *GroupRatioSetting {
 	if groupRatioSetting.GroupSpecialUsableGroup == nil {
 		groupRatioSetting.GroupSpecialUsableGroup = types.NewRWMap[string, map[string]string]()
 		groupRatioSetting.GroupSpecialUsableGroup.AddAll(defaultGroupSpecialUsableGroup)
+	}
+	if groupRatioSetting.GroupMaxUserTokens == nil {
+		groupRatioSetting.GroupMaxUserTokens = types.NewRWMap[string, int]()
+		groupRatioSetting.GroupMaxUserTokens.AddAll(defaultGroupMaxUserTokens)
 	}
 	return &groupRatioSetting
 }
@@ -114,6 +126,41 @@ func CheckGroupRatio(jsonStr string) error {
 	for name, ratio := range checkGroupRatio {
 		if ratio < 0 {
 			return errors.New("group ratio must be not less than 0: " + name)
+		}
+	}
+	return nil
+}
+
+func GetGroupMaxUserTokens(group string) int {
+	if group == "" {
+		return 0
+	}
+	maxTokens, ok := GetGroupRatioSetting().GroupMaxUserTokens.Get(group)
+	if !ok || maxTokens < 0 {
+		return 0
+	}
+	return maxTokens
+}
+
+func GroupMaxUserTokens2JSONString() string {
+	return GetGroupRatioSetting().GroupMaxUserTokens.MarshalJSONString()
+}
+
+func UpdateGroupMaxUserTokensByJSONString(jsonStr string) error {
+	if err := ValidateGroupMaxUserTokensJSONString(jsonStr); err != nil {
+		return err
+	}
+	return types.LoadFromJsonString(GetGroupRatioSetting().GroupMaxUserTokens, jsonStr)
+}
+
+func ValidateGroupMaxUserTokensJSONString(jsonStr string) error {
+	checkMap := make(map[string]int)
+	if err := common.Unmarshal([]byte(jsonStr), &checkMap); err != nil {
+		return fmt.Errorf("group_max_user_tokens must be a JSON object mapping group names to non-negative integers: %w", err)
+	}
+	for name, maxTokens := range checkMap {
+		if maxTokens < 0 {
+			return fmt.Errorf("group max user tokens must be not less than 0: %s", name)
 		}
 	}
 	return nil

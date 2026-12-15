@@ -61,6 +61,7 @@ const defaultBillingSettings: BillingSettings = {
   MaxTokenAutoGroups: 5,
   DefaultUseAutoGroup: false,
   'group_ratio_setting.group_special_usable_group': '{}',
+  'group_ratio_setting.group_max_user_tokens': '{}',
   PayAddress: '',
   EpayId: '',
   EpayKey: '',

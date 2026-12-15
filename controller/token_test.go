@@ -22,6 +22,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/testdb"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -598,6 +599,52 @@ func TestTokenAllowUserQuotaQueryOnCreateAndUpdate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAddTokenEnforcesPerGroupMaxUserTokens(t *testing.T) {
+	originalLimits := ratio_setting.GroupMaxUserTokens2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateGroupMaxUserTokensByJSONString(originalLimits))
+	})
+	require.NoError(t, ratio_setting.UpdateGroupMaxUserTokensByJSONString(`{"default":1,"vip":2}`))
+
+	db := setupTokenControllerTestDB(t)
+	seedToken(t, db, 1, "existing-token", "existingkey1234")
+
+	request := func(name string) map[string]any {
+		return map[string]any{
+			"name":            name,
+			"expired_time":    -1,
+			"remain_quota":    0,
+			"unlimited_quota": true,
+		}
+	}
+
+	// default group already has 1 token and its limit is 1.
+	ctx, recorder := newAuthenticatedContext(t, http.MethodPost, "/api/token/", request("over-limit"), 1)
+	AddToken(ctx)
+	response := decodeAPIResponse(t, recorder)
+	require.False(t, response.Success)
+	assert.Contains(t, response.Message, "1")
+
+	// vip group limit is 2, so one more token is allowed and the next is rejected.
+	ctx, recorder = newAuthenticatedContext(t, http.MethodPost, "/api/token/", request("vip-first"), 1)
+	common.SetContextKey(ctx, constant.ContextKeyUserGroup, "vip")
+	AddToken(ctx)
+	require.True(t, decodeAPIResponse(t, recorder).Success)
+
+	ctx, recorder = newAuthenticatedContext(t, http.MethodPost, "/api/token/", request("vip-second"), 1)
+	common.SetContextKey(ctx, constant.ContextKeyUserGroup, "vip")
+	AddToken(ctx)
+	response = decodeAPIResponse(t, recorder)
+	require.False(t, response.Success)
+	assert.Contains(t, response.Message, "2")
+
+	// Groups without a configured limit remain unlimited.
+	ctx, recorder = newAuthenticatedContext(t, http.MethodPost, "/api/token/", request("enterprise-first"), 1)
+	common.SetContextKey(ctx, constant.ContextKeyUserGroup, "enterprise")
+	AddToken(ctx)
+	require.True(t, decodeAPIResponse(t, recorder).Success)
 }
 
 func TestTokenDailyQuotaCannotExceedTotalQuota(t *testing.T) {

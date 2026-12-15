@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -74,7 +73,12 @@ func TestModelRateLimitStreamFailuresDoNotConsumeSuccessLimit(t *testing.T) {
 	for _, backend := range []string{"memory", "redis"} {
 		for _, totalLimit := range []int{0, 2} {
 			t.Run(fmt.Sprintf("%s/total=%d", backend, totalLimit), func(t *testing.T) {
-				subject := strconv.Itoa(7200000 + int(modelRateLimitTestUsers.Add(1)))
+				// rateLimitSubject only appends the part of subject after the
+				// first colon (production passes "userID:group"), so the
+				// unique suffix must follow a colon — otherwise every memory
+				// subtest shares one bucket in the package-level limiter and
+				// leaks counts into each other.
+				subject := fmt.Sprintf("%d:case-%d", 7200000+int(modelRateLimitTestUsers.Add(1)), modelRateLimitTestUsers.Load())
 				handler := memoryRateLimitHandler(subject, 60, totalLimit, 1)
 				if backend == "redis" {
 					useRateLimitMiniRedis(t)
@@ -104,10 +108,12 @@ func TestModelRateLimitStreamFailuresDoNotConsumeSuccessLimit(t *testing.T) {
 }
 
 func TestModelMemoryRateLimitReservesConcurrentSuccessAdmission(t *testing.T) {
+	// See the subject comment in TestModelRateLimitStreamFailuresDoNotConsumeSuccessLimit.
 	userID := 7200000 + int(modelRateLimitTestUsers.Add(1))
+	subject := fmt.Sprintf("%d:concurrent-%d", userID, userID)
 	entered, release, finished := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	router := gin.New()
-	router.GET("/:outcome", memoryRateLimitHandler(strconv.Itoa(userID), 60, 0, 1), func(c *gin.Context) {
+	router.GET("/:outcome", memoryRateLimitHandler(subject, 60, 0, 1), func(c *gin.Context) {
 		if c.Param("outcome") == "failed" {
 			close(entered)
 			<-release
