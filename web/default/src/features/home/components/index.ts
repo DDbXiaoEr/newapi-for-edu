@@ -19,5 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 export { CTA } from './sections/cta'
 export { Features } from './sections/features'
 export { Hero } from './sections/hero'
-export { HowItWorks } from './sections/how-it-works'
+export { LogoMarquee } from './sections/logo-marquee'
+export { ProductTour } from './sections/product-tour'
 export { Stats } from './sections/stats'
+export { TrustedBy } from './sections/trusted-by'
