@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 interface CounterProps {
   end: number
@@ -92,32 +93,43 @@ interface StatItem {
   label: string
 }
 
-export function Stats() {
+interface StatsProps {
+  className?: string
+}
+
+export function Stats(props: StatsProps) {
   const { t } = useTranslation()
 
   const stats: StatItem[] = [
-    { end: 50, suffix: '+', label: t('upstream services integrated') },
-    { end: 100, suffix: '+', label: t('model billing support') },
-    { end: 50, suffix: '+', label: t('compatible API routes') },
-    { end: 10, suffix: '+', label: t('scheduling controls') },
+    { end: 50, suffix: '+', label: t('上游服务接入') },
+    { end: 100, suffix: '+', label: t('模型计费支持') },
+    { end: 50, suffix: '+', label: t('兼容 API 路由') },
   ]
 
   return (
-    <div className='border-border relative z-10 border-y'>
-      <div className='mx-auto max-w-6xl px-6 py-10 md:py-12'>
-        <div className='grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-4 md:gap-12'>
-          {stats.map((s) => (
-            <div key={s.label} className='flex flex-col'>
-              <span className='text-2xl font-semibold tracking-tight md:text-3xl'>
-                <Counter end={s.end} suffix={s.suffix} />
-              </span>
-              <span className='text-muted-foreground mt-1.5 text-sm'>
-                {s.label}
-              </span>
-            </div>
-          ))}
+    <div
+      className={cn(
+        'grid grid-cols-3 sm:flex sm:items-center',
+        props.className
+      )}
+    >
+      {stats.map((s, index) => (
+        <div
+          key={s.label}
+          className={cn(
+            'flex min-w-0 flex-col items-center gap-1 px-2 sm:px-5 md:px-8 lg:items-start',
+            index > 0 && 'border-white/10 border-l sm:border-l',
+            index === 0 && 'sm:pl-0 lg:pl-0'
+          )}
+        >
+          <span className='font-heading text-xl font-medium tracking-tight text-white md:text-3xl'>
+            <Counter end={s.end} suffix={s.suffix} />
+          </span>
+          <span className='text-center text-[10px] tracking-wide whitespace-nowrap text-zinc-400 uppercase md:text-xs lg:text-left lg:text-zinc-500'>
+            {s.label}
+          </span>
         </div>
-      </div>
+      ))}
     </div>
   )
 }

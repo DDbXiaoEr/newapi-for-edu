@@ -2005,8 +2005,11 @@ newapi_2_-edu/
 │   │   │   │   │   │   │   ├── cta.tsx
 │   │   │   │   │   │   │   ├── features.tsx
 │   │   │   │   │   │   │   ├── hero.tsx
-│   │   │   │   │   │   │   ├── how-it-works.tsx
+│   │   │   │   │   │   │   ├── logo-marquee.tsx
+│   │   │   │   │   │   │   ├── product-tour.tsx
 │   │   │   │   │   │   │   ├── stats.tsx
+│   │   │   │   │   │   │   ├── trusted-by.tsx
+│   │   │   │   │   │   ├── black-hole.tsx
 │   │   │   │   │   │   ├── connection-line.tsx
 │   │   │   │   │   │   ├── feature-item.tsx
 │   │   │   │   │   │   ├── gateway-card.tsx

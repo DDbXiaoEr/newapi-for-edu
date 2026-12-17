@@ -730,3 +730,96 @@ For commercial licensing, please contact support@quantumnous.com
     display: none;
   }
 }
+
+/* ── Public landing page (newapi.ai style) ── */
+.liquid-glass {
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, white 14%, transparent),
+      transparent 45%
+    ),
+    color-mix(in oklab, var(--background) 55%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, white 45%, transparent),
+    0 8px 24px -8px color-mix(in oklab, var(--foreground) 20%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+}
+
+.dark .liquid-glass {
+  border-color: color-mix(in oklab, white 10%, transparent);
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, white 6%, transparent),
+      transparent 45%
+    ),
+    color-mix(in oklab, var(--background) 50%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, white 12%, transparent),
+    0 8px 24px -8px rgba(0, 0, 0, 0.55);
+}
+
+.landing-header:not([data-scrolled='true']) .liquid-glass {
+  border-color: rgba(255, 255, 255, 0.1);
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06), transparent 45%),
+    rgba(0, 0, 0, 0.25);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 8px 24px -8px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes landing-marquee-scroll {
+  to {
+    transform: translate(calc(-50% - 0.5rem));
+  }
+}
+
+.animate-landing-marquee {
+  animation: landing-marquee-scroll var(--animation-duration, 45s) linear
+    infinite;
+}
+
+@keyframes landing-route-flow {
+  0% {
+    stroke-dashoffset: 48;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-landing-route-flow {
+  stroke-dasharray: 6 6;
+  animation: landing-route-flow 2.4s linear infinite;
+}
+
+@keyframes landing-scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(1600%);
+    opacity: 0;
+  }
+}
+
+.animate-landing-scan {
+  animation: landing-scan 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-landing-marquee,
+  .animate-landing-route-flow,
+  .animate-landing-scan {
+    animation: none !important;
+  }
+}

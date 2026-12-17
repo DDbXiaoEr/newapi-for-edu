@@ -59,6 +59,7 @@ export interface PublicHeaderProps {
   showAuthButtons?: boolean
   showNotifications?: boolean
   className?: string
+  variant?: 'default' | 'landing'
 }
 
 export function PublicHeader(props: PublicHeaderProps) {
@@ -71,7 +72,9 @@ export function PublicHeader(props: PublicHeaderProps) {
     homeUrl = '/',
     showAuthButtons = true,
     showNotifications = true,
+    variant = 'default',
   } = props
+  const isLanding = variant === 'landing'
 
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -122,11 +125,14 @@ export function PublicHeader(props: PublicHeaderProps) {
   if (loading) authContent = <Skeleton className='h-8 w-20 rounded-lg' />
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20)
+    const onScroll = () => {
+      const threshold = isLanding ? Math.max(window.innerHeight - 96, 320) : 20
+      setScrolled(window.scrollY > threshold)
+    }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+  }, [isLanding])
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : ''
@@ -196,30 +202,174 @@ export function PublicHeader(props: PublicHeaderProps) {
     [t]
   )
 
+  const darkTone = isLanding && !scrolled
+  const landingLinkBase =
+    'relative rounded-full px-4 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+  const landingMutedLink = darkTone
+    ? 'text-zinc-300 hover:text-white'
+    : 'text-muted-foreground hover:text-foreground'
+  const landingActiveLink = darkTone ? 'text-white' : 'text-foreground'
+
+  const renderDesktopLink = (link: TopNavLink) => {
+    const isActive = pathname === link.href
+    let stateClass = isActive
+      ? 'text-foreground'
+      : 'text-muted-foreground hover:text-foreground'
+    if (isLanding) {
+      stateClass = isActive ? landingActiveLink : landingMutedLink
+    }
+    const baseClass = isLanding
+      ? landingLinkBase
+      : 'min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200'
+    const linkClassName = cn(
+      baseClass,
+      stateClass,
+      link.disabled && 'pointer-events-none opacity-50'
+    )
+
+    const activePill = isLanding && isActive && (
+      <span
+        aria-hidden='true'
+        className={
+          darkTone
+            ? 'absolute inset-0 rounded-full bg-white/[0.09]'
+            : 'bg-foreground/[0.07] absolute inset-0 rounded-full dark:bg-white/[0.09]'
+        }
+      />
+    )
+
+    if (link.external) {
+      return (
+        <a
+          key={`${link.title}:${link.href}`}
+          href={link.href}
+          title={t(link.title)}
+          target='_blank'
+          rel='noopener noreferrer'
+          aria-disabled={link.disabled}
+          tabIndex={link.disabled ? -1 : undefined}
+          onClick={(event) => handleNavLinkClick(event, link)}
+          className={linkClassName}
+        >
+          {activePill}
+          <span
+            className={cn(
+              isLanding && 'relative z-10 inline-flex items-center gap-1.5'
+            )}
+          >
+            {t(link.title)}
+          </span>
+        </a>
+      )
+    }
+    return (
+      <Link
+        key={`${link.title}:${link.href}`}
+        to={link.href}
+        title={t(link.title)}
+        disabled={link.disabled}
+        onClick={(event) => handleNavLinkClick(event, link)}
+        className={linkClassName}
+      >
+        {activePill}
+        <span
+          className={cn(
+            isLanding && 'relative z-10 inline-flex items-center gap-1.5'
+          )}
+        >
+          {t(link.title)}
+        </span>
+      </Link>
+    )
+  }
+
+  const renderControls = () => (
+    <>
+      {showLanguageSwitcher && <LanguageSwitcher />}
+      {showThemeSwitch && <ThemeSwitch />}
+      {showNotifications && (
+        <NotificationPopover
+          open={notifications.popoverOpen}
+          onOpenChange={notifications.setPopoverOpen}
+          unreadCount={notifications.unreadCount}
+          activeTab={notifications.activeTab}
+          onTabChange={notifications.setActiveTab}
+          notice={notifications.notice}
+          announcements={notifications.announcements}
+          loading={notifications.loading}
+        />
+      )}
+      {showAuthButtons && (
+        <>
+          <div
+            className={cn(
+              'mx-1 h-4 w-px',
+              isLanding ? 'bg-foreground/10' : 'bg-border/40'
+            )}
+          />
+          {authContent}
+        </>
+      )}
+    </>
+  )
+
+  let containerClass = 'max-w-7xl px-4 pt-0 md:px-6'
+  let navClass = 'h-16 px-2'
+  if (scrolled) {
+    containerClass = 'max-w-[52rem] px-3 pt-3'
+    navClass =
+      'bg-background/60 ring-border/50 h-12 rounded-2xl pr-1.5 pl-4 shadow-[0_2px_16px_-6px_rgba(0,0,0,0.08),0_0_0_0.5px_rgba(0,0,0,0.02)] ring-[0.5px] backdrop-blur-2xl dark:shadow-[0_2px_16px_-6px_rgba(0,0,0,0.4)]'
+  }
+  if (isLanding) {
+    containerClass = 'w-full max-w-screen-xl px-4 md:px-12 lg:px-20'
+    navClass = 'relative h-16'
+  }
+
   return (
     <>
-      <header className='pointer-events-none fixed inset-x-0 top-0 z-50'>
+      <header
+        className={cn(
+          'pointer-events-none fixed inset-x-0 top-0 z-50',
+          isLanding && 'landing-header'
+        )}
+        data-scrolled={isLanding ? String(scrolled) : undefined}
+      >
         <div
           className={cn(
             'pointer-events-auto mx-auto transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
-            scrolled ? 'max-w-[52rem] px-3 pt-3' : 'max-w-7xl px-4 pt-0 md:px-6'
+            containerClass
           )}
         >
           <nav
             className={cn(
               'flex items-center justify-between gap-2 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
-              scrolled
-                ? 'bg-background/60 ring-border/50 h-12 rounded-2xl pr-1.5 pl-4 shadow-[0_2px_16px_-6px_rgba(0,0,0,0.08),0_0_0_0.5px_rgba(0,0,0,0.02)] ring-[0.5px] backdrop-blur-2xl dark:shadow-[0_2px_16px_-6px_rgba(0,0,0,0.4)]'
-                : 'h-16 px-2'
+              navClass
             )}
           >
             {/* Logo */}
-            <div className='flex min-w-0 flex-1 items-center gap-1 lg:min-w-36'>
+            <div
+              className={cn(
+                'flex min-w-0 flex-1 items-center gap-1',
+                isLanding ? 'lg:flex-none' : 'lg:min-w-36'
+              )}
+            >
               <Link
                 to={homeUrl}
-                className='group flex min-w-0 items-center gap-2.5'
+                className={cn(
+                  'group flex min-w-0 items-center gap-2.5',
+                  isLanding &&
+                    cn(
+                      'liquid-glass h-11 shrink-0 rounded-full px-4 transition-opacity hover:opacity-90',
+                      darkTone ? 'text-white' : 'text-foreground'
+                    )
+                )}
               >
-                <div className='flex size-7 shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105'>
+                <div
+                  className={cn(
+                    'flex shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105',
+                    isLanding ? 'size-[1.375rem]' : 'size-7'
+                  )}
+                >
                   {logoContent}
                 </div>
                 <span
@@ -235,81 +385,54 @@ export function PublicHeader(props: PublicHeaderProps) {
               </Link>
             </div>
 
-            {/* Desktop nav */}
-            <div className='hidden min-w-0 items-center gap-0.5 lg:flex'>
-              {links.map((link) => {
-                const isActive = pathname === link.href
-                if (link.external) {
-                  return (
-                    <a
-                      key={`${link.title}:${link.href}`}
-                      href={link.href}
-                      title={t(link.title)}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                      aria-disabled={link.disabled}
-                      tabIndex={link.disabled ? -1 : undefined}
-                      onClick={(event) => handleNavLinkClick(event, link)}
-                      className={cn(
-                        'text-muted-foreground hover:text-foreground min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200',
-                        link.disabled && 'pointer-events-none opacity-50'
-                      )}
-                    >
-                      {t(link.title)}
-                    </a>
-                  )
-                }
-                return (
-                  <Link
-                    key={`${link.title}:${link.href}`}
-                    to={link.href}
-                    title={t(link.title)}
-                    disabled={link.disabled}
-                    onClick={(event) => handleNavLinkClick(event, link)}
-                    className={cn(
-                      'min-w-0 truncate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200',
-                      isActive
-                        ? 'text-foreground'
-                        : 'text-muted-foreground hover:text-foreground',
-                      link.disabled && 'pointer-events-none opacity-50'
-                    )}
-                  >
-                    {t(link.title)}
-                  </Link>
-                )
-              })}
-
-              {(showLanguageSwitcher ||
-                showThemeSwitch ||
-                showNotifications) && (
-                <div className='bg-border/40 mx-2 h-4 w-px' />
+            {/* Desktop nav / centered links */}
+            <div
+              className={cn(
+                'min-w-0 items-center gap-0.5',
+                isLanding
+                  ? 'liquid-glass absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 rounded-full p-1.5 lg:flex'
+                  : 'hidden lg:flex'
               )}
-
-              {showLanguageSwitcher && <LanguageSwitcher />}
-              {showThemeSwitch && <ThemeSwitch />}
-              {showNotifications && (
-                <NotificationPopover
-                  open={notifications.popoverOpen}
-                  onOpenChange={notifications.setPopoverOpen}
-                  unreadCount={notifications.unreadCount}
-                  activeTab={notifications.activeTab}
-                  onTabChange={notifications.setActiveTab}
-                  notice={notifications.notice}
-                  announcements={notifications.announcements}
-                  loading={notifications.loading}
-                />
-              )}
-
-              {showAuthButtons && (
+            >
+              {links.map(renderDesktopLink)}
+              {!isLanding && (
                 <>
-                  <div className='bg-border/40 mx-1 h-4 w-px' />
-                  {authContent}
+                  {(showLanguageSwitcher ||
+                    showThemeSwitch ||
+                    showNotifications) && (
+                    <div className='bg-border/40 mx-2 h-4 w-px' />
+                  )}
+                  {renderControls()}
                 </>
               )}
             </div>
 
+            {isLanding && (
+              <div
+                className={cn(
+                  'liquid-glass hidden h-11 items-center gap-0.5 rounded-full px-1.5 lg:flex',
+                  darkTone
+                    ? 'text-white [&_button]:text-white'
+                    : 'text-foreground'
+                )}
+              >
+                {renderControls()}
+              </div>
+            )}
+
             {/* Mobile: compact actions + hamburger */}
-            <div className='flex shrink-0 items-center gap-2 lg:hidden'>
+            <div
+              className={cn(
+                'flex shrink-0 items-center gap-2 lg:hidden',
+                isLanding &&
+                  cn(
+                    'liquid-glass h-11 gap-0.5 rounded-full px-1.5',
+                    darkTone
+                      ? 'text-white [&_button]:text-white'
+                      : 'text-foreground'
+                  )
+              )}
+            >
               {showThemeSwitch && <ThemeSwitch />}
               {showAuthButtons && !loading && isAuthenticated && (
                 <ProfileDropdown />
@@ -318,7 +441,10 @@ export function PublicHeader(props: PublicHeaderProps) {
                 type='button'
                 variant='ghost'
                 size='icon'
-                className='size-9'
+                className={cn(
+                  'size-9',
+                  darkTone && 'text-white hover:bg-white/10 hover:text-white'
+                )}
                 onClick={() => setMobileOpen((v) => !v)}
                 aria-label={t('Toggle navigation menu')}
               >

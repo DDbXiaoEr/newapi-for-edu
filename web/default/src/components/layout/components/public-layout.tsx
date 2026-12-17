@@ -35,6 +35,7 @@ type PublicLayoutProps = {
   showNotifications?: boolean
   logo?: React.ReactNode
   siteName?: string
+  headerVariant?: PublicHeaderProps['variant']
 }
 
 export function PublicLayout(props: PublicLayoutProps) {
@@ -49,6 +50,7 @@ export function PublicLayout(props: PublicLayoutProps) {
         showNotifications={props.showNotifications}
         logo={props.logo}
         siteName={props.siteName}
+        variant={props.headerVariant}
         {...props.headerProps}
       />
 
