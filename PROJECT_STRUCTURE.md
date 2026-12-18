@@ -2008,7 +2008,6 @@ newapi_2_-edu/
 │   │   │   │   │   │   │   ├── logo-marquee.tsx
 │   │   │   │   │   │   │   ├── product-tour.tsx
 │   │   │   │   │   │   │   ├── stats.tsx
-│   │   │   │   │   │   │   ├── trusted-by.tsx
 │   │   │   │   │   │   ├── black-hole.tsx
 │   │   │   │   │   │   ├── connection-line.tsx
 │   │   │   │   │   │   ├── feature-item.tsx

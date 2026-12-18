@@ -26,14 +26,7 @@ import { useTheme } from '@/context/theme-provider'
 import { isLikelyHtml } from '@/lib/content-format'
 import { useAuthStore } from '@/stores/auth-store'
 
-import {
-  CTA,
-  Features,
-  Hero,
-  LogoMarquee,
-  ProductTour,
-  TrustedBy,
-} from './components'
+import { CTA, Features, Hero, LogoMarquee, ProductTour } from './components'
 import { useHomePageContent } from './hooks'
 
 export function Home() {
@@ -132,7 +125,6 @@ export function Home() {
       <Hero isAuthenticated={isAuthenticated} />
       <ProductTour />
       <LogoMarquee />
-      <TrustedBy />
       <Features />
       <CTA isAuthenticated={isAuthenticated} />
       <Footer />

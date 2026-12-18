@@ -20,14 +20,11 @@ import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { PROJECT_SOURCE_URL } from '@/lib/constants'
-
 import { CTA } from '../cta'
 import { Features } from '../features'
 import { Hero } from '../hero'
 import { LogoMarquee } from '../logo-marquee'
 import { ProductTour } from '../product-tour'
-import { TrustedBy } from '../trusted-by'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: (props: { to: string; children?: ReactNode }) => (
@@ -85,13 +82,18 @@ describe('home landing layout', () => {
       'href',
       '/sign-up'
     )
-    expect(screen.getByRole('button', { name: '产品详解' })).toHaveAttribute(
-      'href',
-      'https://docs.example.com'
-    )
     expect(
-      screen.getByRole('link', { name: /Star on GitHub/i })
-    ).toHaveAttribute('href', PROJECT_SOURCE_URL)
+      screen.queryByRole('link', { name: '产品详解' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: '产品详解' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /Star on GitHub/i })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /AtomGit/i })
+    ).not.toBeInTheDocument()
   })
 
   it('sends authenticated visitors to the dashboard', () => {
@@ -106,12 +108,11 @@ describe('home landing layout', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('renders the product tour, logo marquee and trusted partners', () => {
+  it('renders the product tour and logo marquee', () => {
     render(
       <>
         <ProductTour />
         <LogoMarquee />
-        <TrustedBy />
       </>
     )
 
@@ -121,10 +122,6 @@ describe('home landing layout', () => {
     expect(screen.getByText('产品演示')).toBeInTheDocument()
     expect(screen.getAllByText('LangChain').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Cherry Studio').length).toBeGreaterThan(0)
-    expect(
-      screen.getByRole('heading', { name: '信赖我们的用户与合作伙伴' })
-    ).toBeInTheDocument()
-    expect(screen.getByText('北京大学大数据研究院')).toBeInTheDocument()
   })
 
   it('renders the feature bento cards with docs links', () => {

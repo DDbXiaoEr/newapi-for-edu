@@ -17,12 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, Star } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { useStatus } from '@/hooks/use-status'
-import { PROJECT_SOURCE_URL } from '@/lib/constants'
 
 import { BlackHole } from '../black-hole'
 import { Stats } from './stats'
@@ -31,14 +29,8 @@ interface HeroProps {
   isAuthenticated?: boolean
 }
 
-const ATOMGIT_URL = 'https://atomgit.com/QuantumNous/new-api'
-
 export function Hero(props: HeroProps) {
   const { t } = useTranslation()
-  const { status } = useStatus()
-  const docsUrl =
-    (status?.docs_link as string | undefined) || 'https://docs.newapi.pro'
-  const docsIsExternal = docsUrl.startsWith('http')
 
   return (
     <section className='relative flex w-full flex-col overflow-hidden bg-black text-white lg:min-h-svh'>
@@ -106,53 +98,6 @@ export function Hero(props: HeroProps) {
                   />
                 </Button>
               )}
-
-              {docsIsExternal ? (
-                <Button
-                  variant='outline'
-                  className='h-12 rounded-full border-white/25 bg-white/5 px-6 text-white hover:bg-white/10 hover:text-white sm:h-11 dark:border-white/25 dark:bg-white/5 dark:hover:bg-white/10'
-                  render={
-                    <a
-                      href={docsUrl}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                    />
-                  }
-                >
-                  {t('产品详解')}
-                </Button>
-              ) : (
-                <Button
-                  variant='outline'
-                  className='h-12 rounded-full border-white/25 bg-white/5 px-6 text-white hover:bg-white/10 hover:text-white sm:h-11 dark:border-white/25 dark:bg-white/5 dark:hover:bg-white/10'
-                  render={<Link to={docsUrl} />}
-                >
-                  {t('产品详解')}
-                </Button>
-              )}
-            </div>
-
-            <div className='flex flex-row flex-wrap items-center justify-center gap-2 lg:justify-start'>
-              <a
-                href={PROJECT_SOURCE_URL}
-                target='_blank'
-                rel='noopener noreferrer'
-                className='inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium text-zinc-300 transition-colors hover:bg-white/10 hover:text-white sm:px-6 sm:text-base'
-              >
-                <Star aria-hidden='true' className='mr-1 size-4' />
-                <span className='sm:hidden'>GitHub</span>
-                <span className='hidden sm:inline'>Star on GitHub</span>
-              </a>
-              <a
-                href={ATOMGIT_URL}
-                target='_blank'
-                rel='noopener noreferrer'
-                className='inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium text-zinc-300 transition-colors hover:bg-white/10 hover:text-white sm:px-6 sm:text-base'
-              >
-                <Star aria-hidden='true' className='mr-1 size-4' />
-                <span className='sm:hidden'>AtomGit</span>
-                <span className='hidden sm:inline'>Star on AtomGit</span>
-              </a>
             </div>
           </div>
 
