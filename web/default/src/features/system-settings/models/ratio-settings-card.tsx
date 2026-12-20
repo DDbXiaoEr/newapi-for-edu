@@ -137,7 +137,7 @@ function isNonNegativeIntegerGroupMap(parsed: unknown) {
   }
   return Object.values(parsed).every(
     (value) =>
-      typeof value === 'number' && Number.isInteger(value) && value >= 0
+      typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
   )
 }
 
@@ -157,6 +157,11 @@ const createGroupSchema = (t: Translate) =>
     DefaultUseAutoGroup: z.boolean(),
     GroupSpecialUsableGroup: createJsonStringField(t),
     GroupMaxUserTokens: createJsonStringField(t, {
+      predicate: isNonNegativeIntegerGroupMap,
+      predicateMessage:
+        'Expected a JSON object mapping group names to non-negative integers',
+    }),
+    GroupMonthlyQuota: createJsonStringField(t, {
       predicate: isNonNegativeIntegerGroupMap,
       predicateMessage:
         'Expected a JSON object mapping group names to non-negative integers',
@@ -270,6 +275,7 @@ export function RatioSettingsCard({
       groupDefaults.GroupSpecialUsableGroup
     ),
     GroupMaxUserTokens: normalizeJsonString(groupDefaults.GroupMaxUserTokens),
+    GroupMonthlyQuota: normalizeJsonString(groupDefaults.GroupMonthlyQuota),
   })
   const modelSchema = useMemo(() => createModelSchema(t), [t])
   const groupSchema = useMemo(() => createGroupSchema(t), [t])
@@ -311,6 +317,7 @@ export function RatioSettingsCard({
       GroupMaxUserTokens: formatJsonForTextarea(
         groupDefaults.GroupMaxUserTokens
       ),
+      GroupMonthlyQuota: formatJsonForTextarea(groupDefaults.GroupMonthlyQuota),
     },
   })
 
@@ -364,6 +371,7 @@ export function RatioSettingsCard({
         groupDefaults.GroupSpecialUsableGroup
       ),
       GroupMaxUserTokens: normalizeJsonString(groupDefaults.GroupMaxUserTokens),
+      GroupMonthlyQuota: normalizeJsonString(groupDefaults.GroupMonthlyQuota),
     }
 
     groupForm.reset({
@@ -379,6 +387,7 @@ export function RatioSettingsCard({
       GroupMaxUserTokens: formatJsonForTextarea(
         groupDefaults.GroupMaxUserTokens
       ),
+      GroupMonthlyQuota: formatJsonForTextarea(groupDefaults.GroupMonthlyQuota),
     })
   }, [groupDefaults, groupForm])
 
@@ -446,6 +455,7 @@ export function RatioSettingsCard({
           values.GroupSpecialUsableGroup
         ),
         GroupMaxUserTokens: normalizeJsonString(values.GroupMaxUserTokens),
+        GroupMonthlyQuota: normalizeJsonString(values.GroupMonthlyQuota),
       }
 
       // Map form field names to API keys (most are 1:1, except registered group settings)
@@ -453,6 +463,7 @@ export function RatioSettingsCard({
         GroupSpecialUsableGroup:
           'group_ratio_setting.group_special_usable_group',
         GroupMaxUserTokens: 'group_ratio_setting.group_max_user_tokens',
+        GroupMonthlyQuota: 'group_ratio_setting.group_monthly_quota',
       }
 
       const updates = (

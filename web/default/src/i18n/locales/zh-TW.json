@@ -6910,6 +6910,7 @@
     "Wallet Management": "錢包管理",
     "Wallet management and personal preferences.": "錢包管理和個人偏好設定。",
     "Wallet Only": "僅用錢包",
+    "Wallet pre-consume bypass threshold": "錢包免預扣門檻",
     "Wallet pre-consume bypass threshold (USD)": "錢包免預扣門檻（美元）",
     "Wallet quota limit exceeded": "超出錢包額度範圍",
     "Warning": "警告",
@@ -7161,6 +7162,9 @@
     "task-artifacts": "task-artifacts",
     "Max API keys per user": "每個用戶的最大 API Key 數量",
     "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "可選的用戶分組到每用戶最大 API Key 數量的 JSON 對應。留空或 0 表示不限制。",
-    "Expected a JSON object mapping group names to non-negative integers": "應為分組名稱到非負整數的 JSON 物件"
+    "Expected a JSON object mapping group names to non-negative integers": "應為分組名稱到非負整數的 JSON 物件",
+    "Monthly gift quota": "每月贈送額度",
+    "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.": "每月贈送額度會在每個自然月發放到分組內每個啟用帳戶的餘額中；留空或 0 表示不贈送。",
+    "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it.": "可選的使用者分組到每月贈送額度的 JSON 映射，每個自然月發放到分組內每個啟用帳戶的餘額中。留空或 0 表示不贈送。"
   }
 }

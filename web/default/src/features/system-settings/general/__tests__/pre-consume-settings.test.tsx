@@ -26,14 +26,18 @@ import {
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import {
+  DEFAULT_CURRENCY_CONFIG,
+  useSystemConfigStore,
+} from '@/stores/system-config-store'
 
 import { SettingsPageProvider } from '../../components/settings-page-context'
 import { QuotaSettingsSection } from '../quota-settings-section'
 
-function Fixture() {
+function Fixture(props: { quotaForNewUser?: number; trustQuotaUSD?: number }) {
   const [container, setContainer] = useState<HTMLDivElement | null>(null)
   return (
     <>
@@ -41,14 +45,14 @@ function Fixture() {
       <SettingsPageProvider actionsContainer={container}>
         <QuotaSettingsSection
           defaultValues={{
-            QuotaForNewUser: 0,
+            QuotaForNewUser: props.quotaForNewUser ?? 0,
             QuotaForInviter: 0,
             QuotaForInvitee: 0,
             TopUpLink: '',
             general_setting: { docs_link: '' },
             quota_setting: {
               enable_free_model_pre_consume: true,
-              trust_quota_usd: 10,
+              trust_quota_usd: props.trustQuotaUSD ?? 10,
               pre_consume_multiplier: 1,
             },
           }}
@@ -58,12 +62,22 @@ function Fixture() {
   )
 }
 
-async function renderSettings() {
+async function renderSettings(props: {
+  quotaForNewUser?: number
+  trustQuotaUSD?: number
+} = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   const router = createRouter({
-    routeTree: createRootRoute({ component: Fixture }),
+    routeTree: createRootRoute({
+      component: () => (
+        <Fixture
+          quotaForNewUser={props.quotaForNewUser}
+          trustQuotaUSD={props.trustQuotaUSD}
+        />
+      ),
+    }),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   })
   render(
@@ -77,7 +91,16 @@ async function renderSettings() {
 }
 
 beforeEach(() => {
+  useSystemConfigStore.getState().setConfig({
+    currency: { ...DEFAULT_CURRENCY_CONFIG },
+  })
   vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
+})
+
+afterEach(() => {
+  useSystemConfigStore.getState().setConfig({
+    currency: { ...DEFAULT_CURRENCY_CONFIG },
+  })
 })
 
 test.each(['0.5', '1.5', '2.5', '0.0001'])(
@@ -146,3 +169,72 @@ test.each(['', '-1'])(
     expect(api.put).not.toHaveBeenCalled()
   }
 )
+
+test('new user quota and bypass threshold follow the configured currency', async () => {
+  useSystemConfigStore.getState().setConfig({
+    currency: {
+      ...DEFAULT_CURRENCY_CONFIG,
+      quotaDisplayType: 'CNY',
+      usdExchangeRate: 7,
+      quotaPerUnit: 500000,
+    },
+  })
+  await renderSettings({ quotaForNewUser: 500000, trustQuotaUSD: 10 })
+
+  const newUserQuota = screen.getByRole('spinbutton', {
+    name: 'New User Quota',
+  })
+  const threshold = screen.getByRole('spinbutton', {
+    name: 'Wallet pre-consume bypass threshold (CNY)',
+  })
+  expect(newUserQuota).toHaveValue(7)
+  expect(threshold).toHaveValue(70)
+
+  fireEvent.change(newUserQuota, { target: { value: '14' } })
+  fireEvent.change(threshold, { target: { value: '140' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2))
+  expect(api.put).toHaveBeenCalledWith('/api/option/', {
+    key: 'QuotaForNewUser',
+    value: 1000000,
+  })
+  expect(api.put).toHaveBeenCalledWith('/api/option/', {
+    key: 'quota_setting.trust_quota_usd',
+    value: 20,
+  })
+})
+
+test('new user quota and bypass threshold follow the token display mode', async () => {
+  useSystemConfigStore.getState().setConfig({
+    currency: {
+      ...DEFAULT_CURRENCY_CONFIG,
+      quotaDisplayType: 'TOKENS',
+      quotaPerUnit: 500000,
+    },
+  })
+  await renderSettings({ quotaForNewUser: 500000, trustQuotaUSD: 10 })
+
+  const newUserQuota = screen.getByRole('spinbutton', {
+    name: 'New User Quota',
+  })
+  const threshold = screen.getByRole('spinbutton', {
+    name: 'Wallet pre-consume bypass threshold (Tokens)',
+  })
+  expect(newUserQuota).toHaveValue(500000)
+  expect(threshold).toHaveValue(5000000)
+
+  fireEvent.change(newUserQuota, { target: { value: '250000' } })
+  fireEvent.change(threshold, { target: { value: '2500000' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2))
+  expect(api.put).toHaveBeenCalledWith('/api/option/', {
+    key: 'QuotaForNewUser',
+    value: 250000,
+  })
+  expect(api.put).toHaveBeenCalledWith('/api/option/', {
+    key: 'quota_setting.trust_quota_usd',
+    value: 5,
+  })
+})

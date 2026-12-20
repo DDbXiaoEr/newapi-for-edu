@@ -44,6 +44,7 @@ const defaults = {
   DefaultUseAutoGroup: false,
   GroupSpecialUsableGroup: '{}',
   GroupMaxUserTokens: '{}',
+  GroupMonthlyQuota: '{}',
 }
 
 const schema = z.object({
@@ -56,6 +57,7 @@ const schema = z.object({
   DefaultUseAutoGroup: z.boolean(),
   GroupSpecialUsableGroup: z.string(),
   GroupMaxUserTokens: z.string(),
+  GroupMonthlyQuota: z.string(),
 })
 
 function Fixture(props: {
@@ -174,6 +176,32 @@ describe('group settings workspace', () => {
     expect(JSON.parse(onSave.mock.calls[0][0].GroupMaxUserTokens)).toEqual({
       default: 3,
     })
+  })
+
+  it('saves per-group monthly gift quota and omits empty or zero values', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_values: typeof defaults) => {})
+    render(
+      <Fixture
+        onSave={onSave}
+        initial={{ GroupMonthlyQuota: '{"vip":5000,"default":0}' }}
+      />
+    )
+    const inputs = screen.getAllByRole('spinbutton', {
+      name: 'Monthly gift quota',
+    })
+    expect(inputs[0]).toHaveValue(null)
+    expect(inputs[1]).toHaveValue(5000)
+    await user.type(inputs[0], '1200')
+    await user.clear(inputs[1])
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect(JSON.parse(onSave.mock.calls[0][0].GroupMonthlyQuota)).toEqual({
+      default: 1200,
+    })
+    expect(onSave.mock.calls[0][0].GroupMaxUserTokens).toBe('{}')
   })
 
   it('keeps unfinished visibility rules while switching sections and supports keyboard tabs', async () => {

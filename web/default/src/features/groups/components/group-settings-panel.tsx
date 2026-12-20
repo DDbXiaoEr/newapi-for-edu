@@ -52,6 +52,7 @@ const defaultGroupSettings: GroupFormValues = {
   DefaultUseAutoGroup: false,
   GroupSpecialUsableGroup: '{}',
   GroupMaxUserTokens: '{}',
+  GroupMonthlyQuota: '{}',
 }
 
 export function GroupSettingsPanel() {
@@ -66,6 +67,7 @@ export function GroupSettingsPanel() {
     DefaultUseAutoGroup: false,
     'group_ratio_setting.group_special_usable_group': '{}',
     'group_ratio_setting.group_max_user_tokens': '{}',
+    'group_ratio_setting.group_monthly_quota': '{}',
   })
 
   if (query.isLoading) return <LoadingState />
@@ -90,6 +92,8 @@ export function GroupSettingsPanel() {
           settings['group_ratio_setting.group_special_usable_group'],
         GroupMaxUserTokens:
           settings['group_ratio_setting.group_max_user_tokens'],
+        GroupMonthlyQuota:
+          settings['group_ratio_setting.group_monthly_quota'],
       }}
       toolPricesDefault='{}'
       visibleTabs={['groups']}

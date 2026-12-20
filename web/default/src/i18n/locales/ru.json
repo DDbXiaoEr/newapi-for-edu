@@ -6910,6 +6910,7 @@
     "Wallet Management": "Управление кошельком",
     "Wallet management and personal preferences.": "Управление кошельком и личные предпочтения.",
     "Wallet Only": "Только кошелёк",
+    "Wallet pre-consume bypass threshold": "Порог кошелька без предсписания",
     "Wallet pre-consume bypass threshold (USD)": "Порог кошелька без предсписания (USD)",
     "Wallet quota limit exceeded": "Превышены границы квоты кошелька",
     "Warning": "Предупреждение",
@@ -7161,6 +7162,9 @@
     "task-artifacts": "task-artifacts",
     "Max API keys per user": "Максимум API-ключей на пользователя",
     "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "Необязательная JSON-карта группы пользователей в максимальное количество API-ключей на пользователя. Пустое значение или 0 — без ограничений.",
-    "Expected a JSON object mapping group names to non-negative integers": "Ожидается JSON-объект, сопоставляющий названия групп с неотрицательными целыми числами"
+    "Expected a JSON object mapping group names to non-negative integers": "Ожидается JSON-объект, сопоставляющий названия групп с неотрицательными целыми числами",
+    "Monthly gift quota": "Monthly gift quota",
+    "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.": "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.",
+    "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it.": "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it."
   }
 }

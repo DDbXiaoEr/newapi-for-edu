@@ -52,6 +52,7 @@ const emptyGroupDefaults = {
   DefaultUseAutoGroup: false,
   GroupSpecialUsableGroup: '{}',
   GroupMaxUserTokens: '{}',
+  GroupMonthlyQuota: '{}',
 }
 
 const BILLING_SECTIONS = [

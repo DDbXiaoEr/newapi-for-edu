@@ -103,6 +103,7 @@ type GroupRatioVisualEditorProps = {
   maxTokenAutoGroupsField: ReactNode
   groupSpecialUsableGroup: string
   groupMaxUserTokens: string
+  groupMonthlyQuota: string
   onChange: (field: string, value: string) => void
 }
 
@@ -112,6 +113,7 @@ type GroupPricingRow = {
   ratio: string
   topupRatio: string
   maxUserTokens: string
+  monthlyQuota: string
   selectable: boolean
   description: string
 }
@@ -158,12 +160,12 @@ function parseNestedRatioMap(
   })
 }
 
-function parseGroupMaxUserTokens(value: string): Record<string, number> {
+function parsePositiveGroupMap(value: string): Record<string, number> {
   const parsed = parseRatioMap(value)
   const result: Record<string, number> = {}
-  for (const [name, maxTokens] of Object.entries(parsed)) {
-    if (Number.isInteger(maxTokens) && maxTokens > 0) {
-      result[name] = maxTokens
+  for (const [name, amount] of Object.entries(parsed)) {
+    if (Number.isInteger(amount) && amount > 0) {
+      result[name] = amount
     }
   }
   return result
@@ -173,17 +175,20 @@ function buildGroupPricingRows(
   groupRatio: string,
   userUsableGroups: string,
   topupGroupRatio: string,
-  groupMaxUserTokens: string
+  groupMaxUserTokens: string,
+  groupMonthlyQuota: string
 ): GroupPricingRow[] {
   const ratioMap = parseRatioMap(groupRatio)
   const usableMap = parseUsableMap(userUsableGroups)
   const topupMap = parseRatioMap(topupGroupRatio)
-  const maxUserTokensMap = parseGroupMaxUserTokens(groupMaxUserTokens)
+  const maxUserTokensMap = parsePositiveGroupMap(groupMaxUserTokens)
+  const monthlyQuotaMap = parsePositiveGroupMap(groupMonthlyQuota)
   const names = new Set([
     ...Object.keys(ratioMap),
     ...Object.keys(usableMap),
     ...Object.keys(topupMap),
     ...Object.keys(maxUserTokensMap),
+    ...Object.keys(monthlyQuotaMap),
   ])
 
   return [...names].map((name) => ({
@@ -193,6 +198,9 @@ function buildGroupPricingRows(
     topupRatio: Object.hasOwn(topupMap, name) ? String(topupMap[name]) : '',
     maxUserTokens: Object.hasOwn(maxUserTokensMap, name)
       ? String(maxUserTokensMap[name])
+      : '',
+    monthlyQuota: Object.hasOwn(monthlyQuotaMap, name)
+      ? String(monthlyQuotaMap[name])
       : '',
     selectable: Object.hasOwn(usableMap, name),
     description: String(usableMap[name] ?? ''),
@@ -204,6 +212,7 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
   const userUsableGroups: Record<string, string> = {}
   const topupGroupRatio: Record<string, number> = {}
   const groupMaxUserTokens: Record<string, number> = {}
+  const groupMonthlyQuota: Record<string, number> = {}
 
   for (const row of rows) {
     const name = row.name.trim()
@@ -223,6 +232,13 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
         groupMaxUserTokens[name] = parsedMaxUserTokens
       }
     }
+    const monthlyQuota = row.monthlyQuota.trim()
+    if (monthlyQuota !== '') {
+      const parsedMonthlyQuota = Number(monthlyQuota)
+      if (Number.isInteger(parsedMonthlyQuota) && parsedMonthlyQuota > 0) {
+        groupMonthlyQuota[name] = parsedMonthlyQuota
+      }
+    }
   }
 
   return {
@@ -230,6 +246,7 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
     UserUsableGroups: JSON.stringify(userUsableGroups, null, 2),
     TopupGroupRatio: JSON.stringify(topupGroupRatio, null, 2),
     GroupMaxUserTokens: JSON.stringify(groupMaxUserTokens, null, 2),
+    GroupMonthlyQuota: JSON.stringify(groupMonthlyQuota, null, 2),
   }
 }
 
@@ -239,7 +256,8 @@ function groupPricingSignature(rows: GroupPricingRow[]): string {
     groupRatio: parseRatioMap(serialized.GroupRatio),
     userUsableGroups: parseUsableMap(serialized.UserUsableGroups),
     topupGroupRatio: parseRatioMap(serialized.TopupGroupRatio),
-    groupMaxUserTokens: parseGroupMaxUserTokens(serialized.GroupMaxUserTokens),
+    groupMaxUserTokens: parsePositiveGroupMap(serialized.GroupMaxUserTokens),
+    groupMonthlyQuota: parsePositiveGroupMap(serialized.GroupMonthlyQuota),
   })
 }
 
@@ -247,13 +265,15 @@ function sourceGroupPricingSignature(
   groupRatio: string,
   userUsableGroups: string,
   topupGroupRatio: string,
-  groupMaxUserTokens: string
+  groupMaxUserTokens: string,
+  groupMonthlyQuota: string
 ): string {
   return JSON.stringify({
     groupRatio: parseRatioMap(groupRatio),
     userUsableGroups: parseUsableMap(userUsableGroups),
     topupGroupRatio: parseRatioMap(topupGroupRatio),
-    groupMaxUserTokens: parseGroupMaxUserTokens(groupMaxUserTokens),
+    groupMaxUserTokens: parsePositiveGroupMap(groupMaxUserTokens),
+    groupMonthlyQuota: parsePositiveGroupMap(groupMonthlyQuota),
   })
 }
 
@@ -309,6 +329,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   maxTokenAutoGroupsField,
   groupSpecialUsableGroup,
   groupMaxUserTokens,
+  groupMonthlyQuota,
   onChange,
 }: GroupRatioVisualEditorProps) {
   const { t, i18n } = useTranslation()
@@ -319,18 +340,26 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
     const ratioMap = parseRatioMap(groupRatio)
     const usableMap = parseUsableMap(userUsableGroups)
     const topupMap = parseRatioMap(topupGroupRatio)
-    const maxUserTokensMap = parseGroupMaxUserTokens(groupMaxUserTokens)
+    const maxUserTokensMap = parsePositiveGroupMap(groupMaxUserTokens)
+    const monthlyQuotaMap = parsePositiveGroupMap(groupMonthlyQuota)
     const names = new Set([
       ...Object.keys(ratioMap),
       ...Object.keys(usableMap),
       ...Object.keys(topupMap),
       ...Object.keys(maxUserTokensMap),
+      ...Object.keys(monthlyQuotaMap),
     ])
     return [...names].map((name) => ({
       name,
       ratio: normalizeRatio(ratioMap[name]),
     }))
-  }, [groupRatio, userUsableGroups, topupGroupRatio, groupMaxUserTokens])
+  }, [
+    groupRatio,
+    userUsableGroups,
+    topupGroupRatio,
+    groupMaxUserTokens,
+    groupMonthlyQuota,
+  ])
 
   const registryNames = useMemo(
     () => registry.map((entry) => entry.name),
@@ -405,6 +434,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
           userUsableGroups={userUsableGroups}
           topupGroupRatio={topupGroupRatio}
           groupMaxUserTokens={groupMaxUserTokens}
+          groupMonthlyQuota={groupMonthlyQuota}
           onChange={onChange}
           onShowDetail={setDetailGroup}
         />
@@ -502,6 +532,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
         autoGroups={autoGroupsList}
         groupSpecialUsableGroup={groupSpecialUsableGroup}
         groupMaxUserTokens={groupMaxUserTokens}
+        groupMonthlyQuota={groupMonthlyQuota}
       />
     </Tabs>
   )
@@ -512,6 +543,7 @@ type GroupPricingTableProps = {
   userUsableGroups: string
   topupGroupRatio: string
   groupMaxUserTokens: string
+  groupMonthlyQuota: string
   onChange: (field: string, value: string) => void
   onShowDetail: (name: string) => void
 }
@@ -521,6 +553,7 @@ function GroupPricingTable({
   userUsableGroups,
   topupGroupRatio,
   groupMaxUserTokens,
+  groupMonthlyQuota,
   onChange,
   onShowDetail,
 }: GroupPricingTableProps) {
@@ -531,7 +564,8 @@ function GroupPricingTable({
       groupRatio,
       userUsableGroups,
       topupGroupRatio,
-      groupMaxUserTokens
+      groupMaxUserTokens,
+      groupMonthlyQuota
     )
   )
 
@@ -540,7 +574,8 @@ function GroupPricingTable({
       groupRatio,
       userUsableGroups,
       topupGroupRatio,
-      groupMaxUserTokens
+      groupMaxUserTokens,
+      groupMonthlyQuota
     )
     setRows((currentRows) => {
       if (groupPricingSignature(currentRows) === incomingSignature) {
@@ -550,10 +585,17 @@ function GroupPricingTable({
         groupRatio,
         userUsableGroups,
         topupGroupRatio,
-        groupMaxUserTokens
+        groupMaxUserTokens,
+        groupMonthlyQuota
       )
     })
-  }, [groupRatio, userUsableGroups, topupGroupRatio, groupMaxUserTokens])
+  }, [
+    groupRatio,
+    userUsableGroups,
+    topupGroupRatio,
+    groupMaxUserTokens,
+    groupMonthlyQuota,
+  ])
 
   const emitRows = useCallback(
     (nextRows: GroupPricingRow[]) => {
@@ -563,6 +605,7 @@ function GroupPricingTable({
       onChange('UserUsableGroups', serialized.UserUsableGroups)
       onChange('TopupGroupRatio', serialized.TopupGroupRatio)
       onChange('GroupMaxUserTokens', serialized.GroupMaxUserTokens)
+      onChange('GroupMonthlyQuota', serialized.GroupMonthlyQuota)
     },
     [onChange]
   )
@@ -596,6 +639,7 @@ function GroupPricingTable({
         ratio: '1',
         topupRatio: '',
         maxUserTokens: '',
+        monthlyQuota: '',
         selectable: true,
         description: '',
       },
@@ -639,6 +683,9 @@ function GroupPricingTable({
             <CardDescription>
               {t(
                 'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group.'
+              )}{' '}
+              {t(
+                'Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.'
               )}
             </CardDescription>
           </div>
@@ -673,7 +720,7 @@ function GroupPricingTable({
             )}
           </InputGroup>
           <StaticDataTable
-            tableClassName='min-w-[880px]'
+            tableClassName='min-w-[1040px]'
             tableProps={{ 'aria-label': t('Pricing groups') }}
             data={visibleRows}
             getRowKey={(row) => row._id}
@@ -764,6 +811,24 @@ function GroupPricingTable({
                     placeholder={t('Unlimited')}
                     onChange={(event) =>
                       updateRow(row._id, 'maxUserTokens', event.target.value)
+                    }
+                  />
+                ),
+              },
+              {
+                id: 'monthly-quota',
+                header: t('Monthly gift quota'),
+                className: 'w-36',
+                cell: (row) => (
+                  <Input
+                    type='number'
+                    min={0}
+                    step={1}
+                    value={row.monthlyQuota}
+                    aria-label={t('Monthly gift quota')}
+                    placeholder={t('Disabled')}
+                    onChange={(event) =>
+                      updateRow(row._id, 'monthlyQuota', event.target.value)
                     }
                   />
                 ),
@@ -1329,6 +1394,7 @@ type GroupDetailSheetProps = {
   autoGroups: string[]
   groupSpecialUsableGroup: string
   groupMaxUserTokens: string
+  groupMonthlyQuota: string
 }
 
 type VisibilityRule = {
@@ -1360,7 +1426,8 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
     const entry = props.registry.find((item) => item.name === name)
     const topupMap = parseRatioMap(props.topupGroupRatio)
     const usableMap = parseUsableMap(props.userUsableGroups)
-    const maxUserTokensMap = parseGroupMaxUserTokens(props.groupMaxUserTokens)
+    const maxUserTokensMap = parsePositiveGroupMap(props.groupMaxUserTokens)
+    const monthlyQuotaMap = parsePositiveGroupMap(props.groupMonthlyQuota)
     const overrideMap = parseNestedRatioMap(props.groupGroupRatio)
     const specialMap = safeJsonParse<Record<string, Record<string, string>>>(
       props.groupSpecialUsableGroup,
@@ -1403,6 +1470,9 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
       maxUserTokens: Object.hasOwn(maxUserTokensMap, name)
         ? String(maxUserTokensMap[name])
         : null,
+      monthlyQuota: Object.hasOwn(monthlyQuotaMap, name)
+        ? String(monthlyQuotaMap[name])
+        : null,
       selectable: Object.hasOwn(usableMap, name),
       description: String(usableMap[name] ?? ''),
       incomingOverrides,
@@ -1419,6 +1489,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
     props.autoGroups,
     props.groupSpecialUsableGroup,
     props.groupMaxUserTokens,
+    props.groupMonthlyQuota,
   ])
 
   return (
@@ -1458,6 +1529,14 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   </dt>
                   <dd className='font-medium'>
                     {detail.maxUserTokens ?? t('Unlimited')}
+                  </dd>
+                </div>
+                <div className='flex justify-between'>
+                  <dt className='text-muted-foreground'>
+                    {t('Monthly gift quota')}
+                  </dt>
+                  <dd className='font-medium'>
+                    {detail.monthlyQuota ?? t('Disabled')}
                   </dd>
                 </div>
                 <div className='flex justify-between'>

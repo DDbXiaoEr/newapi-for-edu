@@ -6910,6 +6910,7 @@
     "Wallet Management": "Quản lý ví",
     "Wallet management and personal preferences.": "Quản lý ví và sở thích cá nhân.",
     "Wallet Only": "Chỉ dùng ví",
+    "Wallet pre-consume bypass threshold": "Ngưỡng ví được miễn khấu trừ trước",
     "Wallet pre-consume bypass threshold (USD)": "Ngưỡng ví được miễn khấu trừ trước (USD)",
     "Wallet quota limit exceeded": "Vượt phạm vi hạn mức ví",
     "Warning": "Cảnh báo",
@@ -7161,6 +7162,9 @@
     "task-artifacts": "task-artifacts",
     "Max API keys per user": "Số API key tối đa mỗi người dùng",
     "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "Bản đồ JSON tùy chọn từ nhóm người dùng đến số API key tối đa mỗi người dùng. Trống hoặc 0 nghĩa là không giới hạn.",
-    "Expected a JSON object mapping group names to non-negative integers": "Cần một đối tượng JSON ánh xạ tên nhóm đến các số nguyên không âm"
+    "Expected a JSON object mapping group names to non-negative integers": "Cần một đối tượng JSON ánh xạ tên nhóm đến các số nguyên không âm",
+    "Monthly gift quota": "Monthly gift quota",
+    "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.": "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.",
+    "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it.": "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it."
   }
 }

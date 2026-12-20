@@ -6910,6 +6910,7 @@
     "Wallet Management": "Gestion du portefeuille",
     "Wallet management and personal preferences.": "Gestion du portefeuille et préférences personnelles.",
     "Wallet Only": "Portefeuille uniquement",
+    "Wallet pre-consume bypass threshold": "Seuil sans pré-débit du portefeuille",
     "Wallet pre-consume bypass threshold (USD)": "Seuil sans pré-débit du portefeuille (USD)",
     "Wallet quota limit exceeded": "Limite du quota du portefeuille dépassée",
     "Warning": "Avertissement",
@@ -7161,6 +7162,9 @@
     "task-artifacts": "task-artifacts",
     "Max API keys per user": "Nombre maximal de clés API par utilisateur",
     "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "Objet JSON facultatif associant un groupe d’utilisateurs au nombre maximal de clés API par utilisateur. Vide ou 0 signifie illimité.",
-    "Expected a JSON object mapping group names to non-negative integers": "Objet JSON attendu associant les noms de groupe à des entiers non négatifs"
+    "Expected a JSON object mapping group names to non-negative integers": "Objet JSON attendu associant les noms de groupe à des entiers non négatifs",
+    "Monthly gift quota": "Monthly gift quota",
+    "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.": "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.",
+    "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it.": "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it."
   }
 }

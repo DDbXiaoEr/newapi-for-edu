@@ -145,6 +145,51 @@ export function getEditableQuotaStep(): number {
   return 10 ** -getCurrencyFractionDigits(0)
 }
 
+function normalizeEditableNumber(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  if (value === 0) return 0
+  return Number(value.toPrecision(12))
+}
+
+/**
+ * Convert a USD amount to a plain number in the configured display unit for
+ * editable inputs (USD, CNY, custom currency, or tokens).
+ */
+export function usdToEditableAmount(amountUSD: number): number {
+  if (!Number.isFinite(amountUSD)) return 0
+
+  const { config, meta } = getCurrencyDisplay()
+  if (meta.kind === 'tokens') {
+    return Math.round(amountUSD * config.quotaPerUnit)
+  }
+
+  const exchangeRate =
+    meta.kind === 'currency' || meta.kind === 'custom' ? meta.exchangeRate : 1
+  const rate = Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : 1
+  return normalizeEditableNumber(amountUSD * rate)
+}
+
+/**
+ * Convert an editable display amount (USD, CNY, custom currency, or tokens)
+ * back to a USD amount.
+ */
+export function editableAmountToUSD(amount: number): number {
+  if (!Number.isFinite(amount)) return 0
+
+  const { config, meta } = getCurrencyDisplay()
+  if (meta.kind === 'tokens') {
+    if (config.quotaPerUnit <= 0) return 0
+    return normalizeEditableNumber(amount / config.quotaPerUnit)
+  }
+
+  const exchangeRate =
+    meta.kind === 'currency' || meta.kind === 'custom' ? meta.exchangeRate : 1
+  if (!Number.isFinite(exchangeRate) || exchangeRate <= 0) {
+    return normalizeEditableNumber(amount)
+  }
+  return normalizeEditableNumber(amount / exchangeRate)
+}
+
 // ============================================================================
 // Timestamp Formatting
 // ============================================================================

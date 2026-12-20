@@ -75,6 +75,7 @@ type GroupFormValues = {
   DefaultUseAutoGroup: boolean
   GroupSpecialUsableGroup: string
   GroupMaxUserTokens: string
+  GroupMonthlyQuota: string
 }
 
 type GroupRatioFormProps = {
@@ -227,6 +228,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
             }
             groupSpecialUsableGroup={values.GroupSpecialUsableGroup ?? ''}
             groupMaxUserTokens={values.GroupMaxUserTokens ?? ''}
+            groupMonthlyQuota={values.GroupMonthlyQuota ?? ''}
             onChange={(field, value) =>
               handleFieldChange(field as keyof GroupFormValues, value)
             }
@@ -433,6 +435,32 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                   <FormDescription>
                     {t(
                       'Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='GroupMonthlyQuota'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Monthly gift quota')}</FormLabel>
+                  <FormControl>
+                    <JsonCodeEditor
+                      value={field.value}
+                      onChange={field.onChange}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      textareaRef={field.ref}
+                      heightClassName='h-40 min-h-40 max-h-40'
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it.'
                     )}
                   </FormDescription>
                   <FormMessage />

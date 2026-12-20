@@ -126,6 +126,9 @@ func main() {
 	// Token daily quota reset task (resets at local 00:00)
 	service.StartTokenDailyQuotaResetTask()
 
+	// Monthly balance grant task for configured user groups
+	service.StartGroupMonthlyQuotaGrantTask()
+
 	// Report this process as a system instance so the System Info page can show
 	// all currently alive nodes in multi-instance deployments.
 	service.StartSystemInstanceReporter()

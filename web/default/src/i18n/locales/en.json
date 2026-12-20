@@ -6919,6 +6919,7 @@
     "Wallet Management": "Wallet Management",
     "Wallet management and personal preferences.": "Wallet management and personal preferences.",
     "Wallet Only": "Wallet Only",
+    "Wallet pre-consume bypass threshold": "Wallet pre-consume bypass threshold",
     "Wallet pre-consume bypass threshold (USD)": "Wallet pre-consume bypass threshold (USD)",
     "Wallet quota limit exceeded": "Wallet quota limit exceeded",
     "Warning": "Warning",
@@ -7222,6 +7223,9 @@
     "部署与集成": "Deploy & Integrate",
     "配置通道": "Configure Channels",
     "北京大学大数据研究院": "PKU Big Data Research Institute",
-    "阿里云": "Alibaba Cloud"
+    "阿里云": "Alibaba Cloud",
+    "Monthly gift quota": "Monthly gift quota",
+    "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.": "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.",
+    "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it.": "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it."
   }
 }

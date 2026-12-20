@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import i18next from 'i18next'
-import type { ChangeEvent } from 'react'
+import { useMemo, type ChangeEvent } from 'react'
 import type { Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
@@ -35,7 +35,15 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { formatQuota } from '@/lib/format'
+import { getCurrencyLabel } from '@/lib/currency'
+import {
+  editableAmountToUSD,
+  formatQuota,
+  parseQuotaFromDollars,
+  quotaUnitsToEditableAmount,
+  usdToEditableAmount,
+} from '@/lib/format'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
@@ -79,7 +87,8 @@ type QuotaFormValues = z.infer<typeof quotaSchema>
 type QuotaInputValue = number | ''
 
 function formatQuotaInputValue(value: QuotaInputValue): string {
-  return formatQuota(value === '' ? 0 : value)
+  const amount = value === '' ? 0 : Number(value)
+  return formatQuota(parseQuotaFromDollars(Number.isFinite(amount) ? amount : 0))
 }
 
 type QuotaSettingsSectionProps = {
@@ -93,6 +102,31 @@ export function QuotaSettingsSection({
 }: QuotaSettingsSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
+  const currency = useSystemConfigStore((state) => state.config.currency)
+  const currencyLabel = getCurrencyLabel()
+  const formDefaults = useMemo<QuotaFormValues>(
+    () => ({
+      ...defaultValues,
+      QuotaForNewUser: quotaUnitsToEditableAmount(
+        Number(defaultValues.QuotaForNewUser) || 0
+      ),
+      QuotaForInviter: quotaUnitsToEditableAmount(
+        Number(defaultValues.QuotaForInviter) || 0
+      ),
+      QuotaForInvitee: quotaUnitsToEditableAmount(
+        Number(defaultValues.QuotaForInvitee) || 0
+      ),
+      quota_setting: {
+        ...defaultValues.quota_setting,
+        trust_quota_usd: usdToEditableAmount(
+          Number(defaultValues.quota_setting.trust_quota_usd) || 0
+        ),
+      },
+    }),
+    // Currency settings change the display unit of these fields.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [defaultValues, currency]
+  )
   const handleNumberChange =
     (onChange: (value: QuotaInputValue) => void) =>
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -107,12 +141,23 @@ export function QuotaSettingsSection({
         unknown,
         QuotaFormValues
       >,
-      defaultValues,
+      defaultValues: formDefaults,
       onSubmit: async (_data, changedFields) => {
         for (const [key, value] of Object.entries(changedFields)) {
+          let optionValue = value as string | number | boolean
+          switch (key) {
+            case 'QuotaForNewUser':
+            case 'QuotaForInviter':
+            case 'QuotaForInvitee':
+              optionValue = parseQuotaFromDollars(Number(value) || 0)
+              break
+            case 'quota_setting.trust_quota_usd':
+              optionValue = editableAmountToUSD(Number(value) || 0)
+              break
+          }
           await updateOption.mutateAsync({
             key,
-            value: value as string | number | boolean,
+            value: optionValue,
           })
         }
       },
@@ -175,7 +220,7 @@ export function QuotaSettingsSection({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
-                    {t('Wallet pre-consume bypass threshold (USD)')}
+                    {t('Wallet pre-consume bypass threshold')} ({currencyLabel})
                   </FormLabel>
                   <FormControl>
                     <Input

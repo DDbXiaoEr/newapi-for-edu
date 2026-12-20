@@ -6910,6 +6910,7 @@
     "Wallet Management": "ウォレット管理",
     "Wallet management and personal preferences.": "ウォレット管理と個人設定。",
     "Wallet Only": "ウォレットのみ",
+    "Wallet pre-consume bypass threshold": "ウォレットの事前引き落とし省略額",
     "Wallet pre-consume bypass threshold (USD)": "ウォレットの事前引き落とし省略額（USD）",
     "Wallet quota limit exceeded": "ウォレットのクォータ範囲を超えています",
     "Warning": "警告",
@@ -7161,6 +7162,9 @@
     "task-artifacts": "task-artifacts",
     "Max API keys per user": "ユーザーあたりの最大 API キー数",
     "Optional JSON map of user group to maximum API keys per user. Empty or 0 means unlimited.": "ユーザーグループごとの最大 API キー数を指定する任意の JSON マップです。空または 0 は無制限を意味します。",
-    "Expected a JSON object mapping group names to non-negative integers": "グループ名を非負整数に対応付ける JSON オブジェクトを指定してください"
+    "Expected a JSON object mapping group names to non-negative integers": "グループ名を非負整数に対応付ける JSON オブジェクトを指定してください",
+    "Monthly gift quota": "Monthly gift quota",
+    "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.": "Monthly gift quota is credited to each enabled member balance once per calendar month; empty or 0 disables it.",
+    "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it.": "Optional JSON map of user group to quota credited to each enabled member balance once per calendar month. Empty or 0 disables it."
   }
 }

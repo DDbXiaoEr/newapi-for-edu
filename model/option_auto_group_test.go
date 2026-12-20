@@ -28,3 +28,16 @@ func TestValidateOptionValueValidatesGroupMaxUserTokens(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateOptionValueValidatesGroupMonthlyQuota(t *testing.T) {
+	for _, value := range []string{"", "null", "[]", `{"default":-1}`, `{"default":1.5}`, `{"default":"2"}`} {
+		t.Run(value, func(t *testing.T) {
+			assert.Error(t, validateOptionValue("group_ratio_setting.group_monthly_quota", value))
+		})
+	}
+	for _, value := range []string{"{}", `{"default":0}`, `{"default":5000,"vip":10000}`} {
+		t.Run(value, func(t *testing.T) {
+			require.NoError(t, validateOptionValue("group_ratio_setting.group_monthly_quota", value))
+		})
+	}
+}

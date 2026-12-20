@@ -65,6 +65,7 @@ const defaultModelSettings: ModelSettings = {
   DefaultUseAutoGroup: false,
   'group_ratio_setting.group_special_usable_group': '{}',
   'group_ratio_setting.group_max_user_tokens': '{}',
+  'group_ratio_setting.group_monthly_quota': '{}',
   'model_deployment.ionet.api_key': '',
   'model_deployment.ionet.enabled': false,
 }

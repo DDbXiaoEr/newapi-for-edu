@@ -30,11 +30,14 @@ var defaultGroupSpecialUsableGroup = map[string]map[string]string{}
 
 var defaultGroupMaxUserTokens = map[string]int{}
 
+var defaultGroupMonthlyQuota = map[string]int{}
+
 type GroupRatioSetting struct {
 	GroupRatio              *types.RWMap[string, float64]            `json:"group_ratio"`
 	GroupGroupRatio         *types.RWMap[string, map[string]float64] `json:"group_group_ratio"`
 	GroupSpecialUsableGroup *types.RWMap[string, map[string]string]  `json:"group_special_usable_group"`
 	GroupMaxUserTokens      *types.RWMap[string, int]                `json:"group_max_user_tokens"`
+	GroupMonthlyQuota       *types.RWMap[string, int]                `json:"group_monthly_quota"`
 }
 
 var groupRatioSetting GroupRatioSetting
@@ -46,12 +49,16 @@ func init() {
 	groupMaxUserTokens := types.NewRWMap[string, int]()
 	groupMaxUserTokens.AddAll(defaultGroupMaxUserTokens)
 
+	groupMonthlyQuota := types.NewRWMap[string, int]()
+	groupMonthlyQuota.AddAll(defaultGroupMonthlyQuota)
+
 	groupRatioMap.AddAll(defaultGroupRatio)
 	groupGroupRatioMap.AddAll(defaultGroupGroupRatio)
 
 	groupRatioSetting = GroupRatioSetting{
 		GroupSpecialUsableGroup: groupSpecialUsableGroup,
 		GroupMaxUserTokens:      groupMaxUserTokens,
+		GroupMonthlyQuota:       groupMonthlyQuota,
 		GroupRatio:              groupRatioMap,
 		GroupGroupRatio:         groupGroupRatioMap,
 	}
@@ -67,6 +74,10 @@ func GetGroupRatioSetting() *GroupRatioSetting {
 	if groupRatioSetting.GroupMaxUserTokens == nil {
 		groupRatioSetting.GroupMaxUserTokens = types.NewRWMap[string, int]()
 		groupRatioSetting.GroupMaxUserTokens.AddAll(defaultGroupMaxUserTokens)
+	}
+	if groupRatioSetting.GroupMonthlyQuota == nil {
+		groupRatioSetting.GroupMonthlyQuota = types.NewRWMap[string, int]()
+		groupRatioSetting.GroupMonthlyQuota.AddAll(defaultGroupMonthlyQuota)
 	}
 	return &groupRatioSetting
 }
@@ -161,6 +172,51 @@ func ValidateGroupMaxUserTokensJSONString(jsonStr string) error {
 	for name, maxTokens := range checkMap {
 		if maxTokens < 0 {
 			return fmt.Errorf("group max user tokens must be not less than 0: %s", name)
+		}
+	}
+	return nil
+}
+
+func GetGroupMonthlyQuota(group string) int {
+	if group == "" {
+		return 0
+	}
+	quota, ok := GetGroupRatioSetting().GroupMonthlyQuota.Get(group)
+	if !ok || quota < 0 {
+		return 0
+	}
+	return quota
+}
+
+func GetGroupMonthlyQuotaCopy() map[string]int {
+	return GetGroupRatioSetting().GroupMonthlyQuota.ReadAll()
+}
+
+func GroupMonthlyQuota2JSONString() string {
+	return GetGroupRatioSetting().GroupMonthlyQuota.MarshalJSONString()
+}
+
+func UpdateGroupMonthlyQuotaByJSONString(jsonStr string) error {
+	if err := ValidateGroupMonthlyQuotaJSONString(jsonStr); err != nil {
+		return err
+	}
+	return types.LoadFromJsonString(GetGroupRatioSetting().GroupMonthlyQuota, jsonStr)
+}
+
+func ValidateGroupMonthlyQuotaJSONString(jsonStr string) error {
+	checkMap := make(map[string]int)
+	if err := common.Unmarshal([]byte(jsonStr), &checkMap); err != nil {
+		return fmt.Errorf("group_monthly_quota must be a JSON object mapping group names to non-negative integer quotas: %w", err)
+	}
+	if checkMap == nil {
+		return fmt.Errorf("group_monthly_quota must be a JSON object mapping group names to non-negative integer quotas")
+	}
+	for name, quota := range checkMap {
+		if quota < 0 {
+			return fmt.Errorf("group monthly quota must be not less than 0: %s", name)
+		}
+		if quota > common.MaxWalletQuota {
+			return fmt.Errorf("group monthly quota exceeds maximum wallet quota: %s", name)
 		}
 	}
 	return nil

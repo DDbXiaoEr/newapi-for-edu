@@ -302,6 +302,7 @@ export type ModelSettings = {
   DefaultUseAutoGroup: boolean
   'group_ratio_setting.group_special_usable_group': string
   'group_ratio_setting.group_max_user_tokens': string
+  'group_ratio_setting.group_monthly_quota': string
   'model_deployment.ionet.api_key': string
   'model_deployment.ionet.enabled': boolean
 }
@@ -344,6 +345,7 @@ export type BillingSettings = {
   DefaultUseAutoGroup: boolean
   'group_ratio_setting.group_special_usable_group': string
   'group_ratio_setting.group_max_user_tokens': string
+  'group_ratio_setting.group_monthly_quota': string
   PayAddress: string
   EpayId: string
   EpayKey: string

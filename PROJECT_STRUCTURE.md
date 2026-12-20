@@ -429,6 +429,8 @@ newapi_2_-edu/
 │   ├── gorm_logger_test.go
 │   ├── group_channel.go
 │   ├── group_channel_test.go
+│   ├── group_monthly_quota.go
+│   ├── group_monthly_quota_test.go
 │   ├── json_column_test.go
 │   ├── legacy_dalle_pricing.go
 │   ├── locking.go
@@ -1200,6 +1202,8 @@ newapi_2_-edu/
 │   ├── group_assignment.go
 │   ├── group_assignment_test.go
 │   ├── group_auto_groups_test.go
+│   ├── group_monthly_quota_grant_task.go
+│   ├── group_monthly_quota_grant_task_test.go
 │   ├── http.go
 │   ├── http_client.go
 │   ├── http_client_transport_test.go

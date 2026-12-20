@@ -262,6 +262,9 @@ func validateOptionValue(key string, value string) error {
 	if key == "group_ratio_setting.group_max_user_tokens" {
 		return ratio_setting.ValidateGroupMaxUserTokensJSONString(value)
 	}
+	if key == "group_ratio_setting.group_monthly_quota" {
+		return ratio_setting.ValidateGroupMonthlyQuotaJSONString(value)
+	}
 	if key == "AboutContentType" {
 		return validateAboutContentType(value)
 	}
