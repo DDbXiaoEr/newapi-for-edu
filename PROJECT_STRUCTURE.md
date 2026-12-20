@@ -1536,6 +1536,7 @@ newapi_2_-edu/
 │   │   │   │   │   ├── json-code-editor-utils.ts
 │   │   │   │   ├── layout/
 │   │   │   │   │   ├── __tests__/
+│   │   │   │   │   │   ├── authenticated-layout.test.tsx
 │   │   │   │   │   │   ├── public-layout.test.tsx
 │   │   │   │   │   ├── components/
 │   │   │   │   │   │   ├── app-header.tsx

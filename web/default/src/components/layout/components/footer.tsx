@@ -174,6 +174,34 @@ function ProjectAttribution(props: { currentYear: number; inline?: boolean }) {
   )
 }
 
+export function FooterCopyrightBar(props: {
+  className?: string
+  copyright?: string
+}) {
+  const { t } = useTranslation()
+  const { systemName } = useSystemConfig()
+  const displayName = systemName || 'New API'
+  const currentYear = new Date().getFullYear()
+
+  return (
+    <div
+      className={cn(
+        'flex flex-col items-center justify-between gap-x-3 gap-y-2 sm:flex-row',
+        props.className
+      )}
+    >
+      <div className='text-muted-foreground/40 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs sm:justify-start'>
+        <span>
+          &copy; {currentYear} {displayName}.{' '}
+          {props.copyright ?? t('footer.defaultCopyright')}
+        </span>
+        <LegalLinks leadingSeparator />
+      </div>
+      <ProjectAttribution currentYear={currentYear} />
+    </div>
+  )
+}
+
 export function Footer(props: FooterProps) {
   const { t } = useTranslation()
   const {
@@ -317,16 +345,10 @@ export function Footer(props: FooterProps) {
 
         {/* Copyright + optional legal links inline on the left, project
             attribution on the right; wraps on narrow screens. */}
-        <div className='border-border/30 mt-12 flex flex-col items-center justify-between gap-x-3 gap-y-2 border-t pt-6 sm:flex-row'>
-          <div className='text-muted-foreground/40 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs sm:justify-start'>
-            <span>
-              &copy; {currentYear} {displayName}.{' '}
-              {props.copyright ?? t('footer.defaultCopyright')}
-            </span>
-            <LegalLinks leadingSeparator />
-          </div>
-          <ProjectAttribution currentYear={currentYear} />
-        </div>
+        <FooterCopyrightBar
+          className='border-border/30 mt-12 border-t pt-6'
+          copyright={props.copyright}
+        />
       </div>
     </footer>
   )

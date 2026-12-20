@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils'
 
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
+import { FooterCopyrightBar } from './footer'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -51,6 +52,12 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
               )}
             >
               {props.children ?? <AnimatedOutlet />}
+              <footer
+                data-slot='console-footer'
+                className='border-border/40 bg-background shrink-0 border-t px-3 py-2 sm:px-4'
+              >
+                <FooterCopyrightBar />
+              </footer>
             </SidebarInset>
           </div>
         </SidebarProvider>
