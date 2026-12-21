@@ -20,7 +20,6 @@ import {
   Activity,
   ArrowRight,
   Search,
-  Waypoints,
   Zap,
   type LucideIcon,
 } from 'lucide-react'
@@ -39,17 +38,6 @@ const SEARCH_MODELS = [
   'deepseek-v4-pro',
   'llama-4-maverick',
   'mistral-large-3',
-]
-
-const PROVIDERS = [
-  'OpenAI',
-  'Anthropic',
-  'Gemini',
-  'DeepSeek',
-  '通义千问',
-  '豆包',
-  'Ollama',
-  'Azure',
 ]
 
 const CALENDAR_DAYS: { key: string; label: string | null; muted?: boolean }[] =
@@ -177,50 +165,6 @@ function ModelSearchVisual() {
   )
 }
 
-function ProviderVisual() {
-  const topRow = PROVIDERS.slice(0, 4)
-  const bottomRow = PROVIDERS.slice(4)
-  return (
-    <div>
-      <div className='absolute inset-x-10 top-8 [mask-image:linear-gradient(to_top,transparent_0%,#000_100%)]'>
-        <div className='grid grid-cols-3 gap-2.5'>
-          {topRow.map((provider) => (
-            <div
-              key={provider}
-              className='border-border bg-background/80 flex h-14 items-center justify-center gap-2 rounded-lg border text-xs font-medium shadow-sm transition-all duration-300 group-hover:-translate-y-1'
-            >
-              <span
-                aria-hidden='true'
-                className='size-2 rounded-full bg-gradient-to-br from-[#59dbee] to-[#fc73bf]'
-              />
-              {provider}
-            </div>
-          ))}
-          <div className='border-border bg-card relative z-10 flex h-14 items-center justify-center gap-2 rounded-lg border text-xs font-semibold shadow-md'>
-            <span
-              aria-hidden='true'
-              className='size-4 rounded-md bg-gradient-to-br from-[#59dbee] to-[#fc73bf]'
-            />
-            New API
-          </div>
-          {bottomRow.map((provider) => (
-            <div
-              key={provider}
-              className='border-border bg-background/80 flex h-14 items-center justify-center gap-2 rounded-lg border text-xs font-medium shadow-sm transition-all duration-300 group-hover:translate-y-1'
-            >
-              <span
-                aria-hidden='true'
-                className='size-2 rounded-full bg-gradient-to-br from-[#59dbee] to-[#fc73bf]'
-              />
-              {provider}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function UsageAnalyticsVisual() {
   const { t } = useTranslation()
   return (
@@ -277,13 +221,8 @@ export function Features() {
           </span>
         </div>
         <h2 className='text-foreground mt-6 text-center text-3xl leading-[1.1] font-medium md:text-5xl'>
-          {t('企业级 AI 网关')}
+          {t('统一的 AI 网关')}
         </h2>
-        <p className='text-muted-foreground mt-4 max-w-lg text-center text-lg'>
-          {t(
-            'New API 是统一的 AI 网关与资产管理平台，接入 30+ AI 服务商，支持智能路由与成本管控。'
-          )}
-        </p>
       </AnimateInView>
 
       <AnimateInView>
@@ -302,17 +241,7 @@ export function Features() {
             icon={Search}
             visual={<ModelSearchVisual />}
             href={docsUrl}
-            className='lg:col-span-2'
-          />
-          <FeatureCard
-            title={t('多服务商支持')}
-            description={t(
-              '把云端 API 接进来，也试试刚在自己电脑上跑起来的模型。'
-            )}
-            icon={Waypoints}
-            visual={<ProviderVisual />}
-            href={docsUrl}
-            className='lg:col-span-2'
+            className='lg:col-span-1'
           />
           <FeatureCard
             title={t('用量分析')}

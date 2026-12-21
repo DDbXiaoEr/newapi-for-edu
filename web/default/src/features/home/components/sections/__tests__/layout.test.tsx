@@ -128,7 +128,7 @@ describe('home landing layout', () => {
     render(<Features />)
 
     expect(
-      screen.getByRole('heading', { name: '企业级 AI 网关' })
+      screen.getByRole('heading', { name: '统一的 AI 网关' })
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: '统一 API 接入' })
@@ -137,12 +137,12 @@ describe('home landing layout', () => {
       screen.getByRole('heading', { name: '模型选择' })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: '多服务商支持' })
-    ).toBeInTheDocument()
+      screen.queryByRole('heading', { name: '多服务商支持' })
+    ).not.toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: '用量分析' })
     ).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: '了解更多' })).toHaveLength(4)
+    expect(screen.getAllByRole('link', { name: '了解更多' })).toHaveLength(3)
   })
 
   it('switches the final call to action after sign-in', () => {

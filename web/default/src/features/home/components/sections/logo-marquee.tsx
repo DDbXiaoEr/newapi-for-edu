@@ -67,7 +67,7 @@ export function LogoMarquee() {
         <div className='py-14'>
           <div className='mx-auto px-4 md:px-8'>
             <h2 className='text-muted-foreground text-center text-sm font-medium uppercase'>
-              {t('为全球 AI 应用提供能力')}
+              {t('为 AI 应用提供能力')}
             </h2>
             <div className='mt-8'>
               <div

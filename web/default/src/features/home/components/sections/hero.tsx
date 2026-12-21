@@ -67,9 +67,9 @@ export function Hero(props: HeroProps) {
           </h1>
 
           <p className='mt-3 max-w-xl text-base leading-relaxed tracking-tight text-balance text-zinc-300 sm:mt-0 md:text-lg lg:text-zinc-400'>
-            {t('请一个模型画一片星空，再请另一个为它配乐。')}
+            {t('请一个模型画一张社团海报，再请另一个为它配一段招新广播。')}
             <span className='mt-2 block whitespace-pre-line text-zinc-400 sm:mt-0 sm:whitespace-normal lg:text-zinc-500'>
-              {t('从云端到桌边，它们在你自己的开源网关里相遇。')}
+              {t('从图书馆到宿舍，它们在你自己的开源网关里相遇。')}
             </span>
           </p>
 
