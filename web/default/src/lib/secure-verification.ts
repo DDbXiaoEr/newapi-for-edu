@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import axios from 'axios'
 
 import {
+  getServerErrorMessage,
   getServerErrorMessageKey,
   safeServerErrorMessage,
 } from './server-error-message'
@@ -46,14 +47,13 @@ export class AuthOperationError extends Error {
             ? 'Please try again later.'
             : undefined) ||
           error.response?.data?.message ||
-          error.message ||
-          fallback,
+          getServerErrorMessage(error, fallback),
         error.response?.data?.code,
         { cause: error }
       )
     }
     return new AuthOperationError(
-      error instanceof Error ? error.message : fallback,
+      getServerErrorMessage(error, fallback),
       undefined,
       { cause: error }
     )

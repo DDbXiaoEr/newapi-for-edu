@@ -31,22 +31,31 @@ type AccountActionCardProps = {
   action: 'password' | 'delete'
   username: string
   hasPassword?: boolean
+  passwordManagedExternally?: boolean
   onUpdate?: () => void
 }
 
 export function AccountActionCard(props: AccountActionCardProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  let passwordDescription = t(
+    'Update your password to keep your account secure'
+  )
+  if (props.passwordManagedExternally) {
+    passwordDescription = t(
+      'Please change your password on the authentication service platform. It will be updated automatically after your next successful login.'
+    )
+  } else if (props.hasPassword === false) {
+    passwordDescription = t('Add a password after verifying your identity')
+  }
   const actions = {
     password: {
       title: t(
-        props.hasPassword === false ? 'Set Password' : 'Change Password'
+        props.hasPassword === false && !props.passwordManagedExternally
+          ? 'Set Password'
+          : 'Change Password'
       ),
-      description: t(
-        props.hasPassword === false
-          ? 'Add a password after verifying your identity'
-          : 'Update your password to keep your account secure'
-      ),
+      description: passwordDescription,
       icon: Shield,
     },
     delete: {
@@ -72,17 +81,21 @@ export function AccountActionCard(props: AccountActionCardProps) {
               {action.description}
             </p>
           </div>
-          <Button
-            type='button'
-            size='sm'
-            variant={props.action === 'delete' ? 'destructive' : 'outline'}
-            onClick={() => setOpen(true)}
-          >
-            {action.title}
-          </Button>
+          {!(
+            props.action === 'password' && props.passwordManagedExternally
+          ) && (
+            <Button
+              type='button'
+              size='sm'
+              variant={props.action === 'delete' ? 'destructive' : 'outline'}
+              onClick={() => setOpen(true)}
+            >
+              {action.title}
+            </Button>
+          )}
         </div>
       </Card>
-      {props.action === 'password' && (
+      {props.action === 'password' && !props.passwordManagedExternally && (
         <ChangePasswordDialog
           open={open}
           onOpenChange={setOpen}

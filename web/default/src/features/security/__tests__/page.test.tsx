@@ -111,7 +111,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function renderPage(path = '/security') {
+async function renderPage(
+  path = '/security',
+  statusOverrides: Record<string, unknown> = {}
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -130,6 +133,7 @@ async function renderPage(path = '/security') {
         scopes: 'openid',
       },
     ],
+    ...statusOverrides,
   })
   const root = createRootRoute()
   const security = createRoute({
@@ -242,6 +246,30 @@ describe('security page migration', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     )
   })
+
+  it.each([
+    { source: 'LDAP', status: { ldap_login: true } },
+    { source: 'CAS', status: { cas_login: true } },
+  ])(
+    'points password changes to the external $source platform without opening the local dialog',
+    async ({ status }) => {
+      await renderPage('/security', status)
+      const login = await screen.findByRole('region', {
+        name: 'Login & Authentication',
+      })
+      expect(
+        within(login).getByText(
+          'Please change your password on the authentication service platform. It will be updated automatically after your next successful login.'
+        )
+      ).toBeVisible()
+      expect(
+        within(login).queryByRole('button', { name: 'Change Password' })
+      ).not.toBeInTheDocument()
+      expect(
+        within(login).queryByRole('button', { name: 'Set Password' })
+      ).not.toBeInTheDocument()
+    }
+  )
 
   it('Profile retains preferences and no longer mounts security controls or requests', async () => {
     await renderPage('/profile')

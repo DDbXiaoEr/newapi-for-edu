@@ -22,7 +22,13 @@ import i18next from 'i18next'
 
 export const safeServerErrorMessage = Symbol('safeServerErrorMessage')
 
+const NETWORK_ERROR_KEY = 'Network connection failed or server not responding'
+const REQUEST_TIMEOUT_KEY = 'Request timed out. Please try again.'
+
 const serverErrorMessageKeys = {
+  ERR_NETWORK: NETWORK_ERROR_KEY,
+  ECONNABORTED: REQUEST_TIMEOUT_KEY,
+  ETIMEDOUT: REQUEST_TIMEOUT_KEY,
   TELEGRAM_OAUTH_NOT_CONFIGURED:
     'Telegram OAuth is not configured or enabled. Please contact your administrator.',
   TELEGRAM_OAUTH_CONFLICT:
@@ -154,6 +160,24 @@ function messageText(value: unknown): string | undefined {
   return value
 }
 
+const NETWORK_ERROR_MESSAGES = new Set([
+  'network error',
+  'network request failed',
+  'failed to fetch',
+  'load failed',
+  'networkerror when attempting to fetch resource.',
+])
+
+function transportErrorMessageKey(message: string): string | null {
+  const normalized = message.trim().toLowerCase()
+  if (NETWORK_ERROR_MESSAGES.has(normalized)) return NETWORK_ERROR_KEY
+  if (/^timeout of \d+ms exceeded$/.test(normalized)) return REQUEST_TIMEOUT_KEY
+  if (/^request failed with status code \d+$/.test(normalized)) {
+    return 'Request failed'
+  }
+  return null
+}
+
 export function getServerErrorMessage(
   value: unknown,
   fallback?: string
@@ -185,16 +209,43 @@ export function getServerErrorMessage(
       : messageText(source.error)
     const message =
       messageText(source.message) || detail || messageText(source.title)
-    if (message) return message
+    if (message) {
+      const transportKey = transportErrorMessageKey(message)
+      if (transportKey) return i18next.t(transportKey)
+      return message
+    }
   }
   const status = getServerErrorStatus(value)
   if (status === 304) return i18next.t('Content not modified!')
   if (status === 204) return i18next.t('Content not found.')
   for (const source of sources) {
     const message = messageText(source.message)
-    if (message) return message
+    if (!message) continue
+    const transportKey = transportErrorMessageKey(message)
+    if (transportKey) {
+      if (transportKey === 'Request failed' && status !== undefined) continue
+      return i18next.t(transportKey)
+    }
+    return message
   }
-  return messageText(value) || (fallback ?? i18next.t('Something went wrong!'))
+  if (status !== undefined) {
+    return i18next.t(
+      status >= 500 ? 'Please try again later.' : 'Request failed'
+    )
+  }
+  const direct = messageText(value)
+  if (direct) {
+    const transportKey = transportErrorMessageKey(direct)
+    if (transportKey) return i18next.t(transportKey)
+    return direct
+  }
+  const transportFailure = sources.some(
+    (source) => source.isAxiosError === true
+  )
+  return (
+    fallback ??
+    i18next.t(transportFailure ? 'Request failed' : 'Something went wrong!')
+  )
 }
 
 /** Preserve the payload/cause so every layer can recognize the same failure. */

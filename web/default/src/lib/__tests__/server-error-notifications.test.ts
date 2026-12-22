@@ -24,6 +24,7 @@ import {
   CanceledError,
   type AxiosAdapter,
 } from 'axios'
+import i18next from 'i18next'
 import { createElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -176,8 +177,80 @@ it('only reports a query failure after retries are exhausted and stays silent wh
       retryDelay: 0,
     })
     .catch(handleServerError)
-  expect(notify.mock.calls.map(([message]) => message)).toEqual(['Offline'])
+  expect(notify.mock.calls.map(([message]) => message)).toEqual([
+    'Network connection failed or server not responding',
+  ])
   client.clear()
+})
+
+it('translates transport and generic HTTP failures instead of showing raw Axios messages', () => {
+  const errorResponse = (status: number, data: unknown = {}) => ({
+    data,
+    status,
+    statusText: 'Error',
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+  })
+  expect(
+    getServerErrorMessage(new AxiosError('Network Error', 'ERR_NETWORK'))
+  ).toBe('Network connection failed or server not responding')
+  expect(
+    getServerErrorMessage(
+      new AxiosError('timeout of 5000ms exceeded', 'ECONNABORTED')
+    )
+  ).toBe('Request timed out. Please try again.')
+  expect(getServerErrorMessage(new TypeError('Failed to fetch'))).toBe(
+    'Network connection failed or server not responding'
+  )
+  expect(
+    getServerErrorMessage(
+      AuthOperationError.from(new TypeError('Failed to fetch'))
+    )
+  ).toBe('Network connection failed or server not responding')
+  expect(
+    getServerErrorMessage(
+      new AxiosError(
+        'Request failed with status code 502',
+        'ERR_BAD_RESPONSE',
+        undefined,
+        undefined,
+        errorResponse(502)
+      )
+    )
+  ).toBe('Please try again later.')
+  expect(
+    getServerErrorMessage(
+      new AxiosError(
+        'Request failed with status code 404',
+        'ERR_BAD_REQUEST',
+        undefined,
+        undefined,
+        errorResponse(404)
+      )
+    )
+  ).toBe('Request failed')
+})
+
+it('sends the current interface language to backend error responses', async () => {
+  const previous = i18next.language
+  await i18next.changeLanguage('zhCN')
+  try {
+    let acceptLanguage: unknown
+    api.defaults.adapter = async (config) => {
+      acceptLanguage = config.headers.get('Accept-Language')
+      return {
+        data: { success: true },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      }
+    }
+    await api.get('/language-header')
+    expect(acceptLanguage).toBe('zh-CN')
+  } finally {
+    await i18next.changeLanguage(previous || 'en')
+  }
 })
 
 it('lets a local handler own notifications when automatic error toasts are disabled', async () => {
