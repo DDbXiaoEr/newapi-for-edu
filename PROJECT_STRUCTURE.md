@@ -2889,6 +2889,8 @@ newapi_2_-edu/
 │   │   │   │   │   ├── index.tsx
 │   │   │   │   │   ├── types.ts
 │   │   │   │   ├── wallet/
+│   │   │   │   │   ├── __tests__/
+│   │   │   │   │   │   ├── external-auth.test.tsx
 │   │   │   │   │   ├── components/
 │   │   │   │   │   │   ├── dialogs/
 │   │   │   │   │   │   │   ├── billing-history-dialog.tsx
