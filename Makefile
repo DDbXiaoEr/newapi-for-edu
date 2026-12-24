@@ -1,4 +1,4 @@
-.PHONY: all prepare build clean dev test backend frontend docker-backend docker-backend-arm64 docker-allinone docker-allinone-arm64
+.PHONY: all prepare build clean dev test backend frontend mcp_tools docker-backend docker-backend-arm64 docker-allinone docker-allinone-arm64
 
 VERSION := $(shell git describe --tags --always --dirty)
 BUILD_DIR := build
@@ -60,6 +60,12 @@ build-backend-linux-arm64: build-frontend
 build-linux: build-backend-linux
 	@echo "Linux build complete"
 
+# Maintenance MCP tools (stdio)
+mcp_tools:
+	@mkdir -p $(BUILD_DIR)
+	@echo "Building maintenance MCP tools (version: $(VERSION))..."
+	go build -ldflags "-X 'github.com/QuantumNous/new-api/common.Version=$(VERSION)'" -o $(BUILD_DIR)/newapi-mcp ./tools/mcp
+
 # Pure-backend (API only) Docker image based on debian:bullseye-v1.4.1.
 # The binary is cross-compiled for linux/amd64; build context is the repo root.
 docker-backend: build-backend-pure-linux
@@ -102,7 +108,7 @@ clean-frontend:
 
 clean-backend:
 	@echo "Cleaning backend binaries and logs..."
-	rm -f $(BUILD_DIR)/newapi-edu $(BUILD_DIR)/newapi-edu-pure $(BUILD_DIR)/newapi-edu-arm64 $(BUILD_DIR)/newapi-edu-pure-arm64
+	rm -f $(BUILD_DIR)/newapi-edu $(BUILD_DIR)/newapi-edu-pure $(BUILD_DIR)/newapi-edu-arm64 $(BUILD_DIR)/newapi-edu-pure-arm64 $(BUILD_DIR)/newapi-mcp
 	rm -rf $(BUILD_DIR)/logs
 
 # Test targets

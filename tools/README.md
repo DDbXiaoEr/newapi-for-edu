@@ -1,0 +1,98 @@
+# tools — AI 维护 MCP
+
+仓库的维护性质工具目录。当前包含一个 Go 实现的 stdio MCP 服务，供 AI 客户端连接当前 New API 数据库进行运维操作。
+
+## newapi-maintenance-mcp (`tools/mcp`)
+
+- 传输协议：MCP over stdio（每行一个 JSON-RPC 消息，stdout 只输出协议内容，日志全部写入 stderr）。
+- 数据库连接：启动时首次调用工具才懒加载，从环境变量或项目 `.env` 读取 `SQL_DSN`（MySQL / PostgreSQL），与主程序使用同一份配置与定价校验逻辑。
+- 可用环境变量：
+  - `SQL_DSN`：必填，主数据库 DSN。
+  - `NEWAPI_ENV_FILE`：可选，显式指定 `.env` 路径；不指定时会从当前目录向上查找 `.env`。
+
+### 提供的工具
+
+| 工具 | 说明 |
+| --- | --- |
+| `list_unpriced_models` | 列出已启用渠道中尚未设置价格的模型（与后台“未设置价格”判定一致：没有 `ModelPrice`/`ModelRatio` 且不是 `tiered_expr`）。 |
+| `set_model_prices` | 批量设置/更新模型价格，单事务原子提交，任一条目失败全部回滚。 |
+| `update_model_price` | 单独更新指定模型的价格，参数与批量工具中的单个条目一致。 |
+| `get_model_pricing` | 查询模型当前已配置（`configured`）与生效（`effective`）定价。 |
+
+价格字段说明：
+
+- 推荐使用百万 token 美元单价：
+  - `input_price_per_million`
+  - `output_price_per_million`
+  - `cache_read_price_per_million`
+  - `cache_write_price_per_million`
+  工具会按当前 `QuotaPerUnit` 自动换算为后台倍率（如输入 `$1.25/1M` -> `ModelRatio=0.625`）。
+- 也可以直接使用后台原生字段：
+  - `model_price`（按次固定美元价格）
+  - `model_ratio`、`completion_ratio`、`cache_ratio`、`create_cache_ratio`、`image_ratio`、`audio_ratio`、`audio_completion_ratio`
+  - `billing_mode`、`billing_expr`、`plugin_billing_expr`
+- 只传需要修改的字段时，会保留该模型其他已配置定价字段；`reset: true` 可重置为系统内置默认价格。
+
+### 构建运行
+
+```bash
+# 直接运行（cwd 为仓库根目录，自动读取 .env）
+go run ./tools/mcp
+
+# 或通过 Makefile 编译为 build/newapi-mcp
+make mcp_tools
+./build/newapi-mcp
+
+# 或手动编译
+go build -o bin/newapi-maintenance-mcp ./tools/mcp
+./bin/newapi-maintenance-mcp
+```
+
+### MCP 客户端配置示例
+
+```json
+{
+  "mcpServers": {
+    "newapi-maintenance": {
+      "command": "go",
+      "args": ["run", "./tools/mcp"],
+      "cwd": "/path/to/newapi_2_-edu"
+    }
+  }
+}
+```
+
+或使用编译后的二进制：
+
+```json
+{
+  "mcpServers": {
+    "newapi-maintenance": {
+      "command": "/path/to/newapi_2_-edu/bin/newapi-maintenance-mcp",
+      "cwd": "/path/to/newapi_2_-edu"
+    }
+  }
+}
+```
+
+调用示例（`tools/call` 的 `arguments`）：
+
+```json
+{
+  "name": "set_model_prices",
+  "arguments": {
+    "prices": [
+      {
+        "model_name": "gpt-5",
+        "input_price_per_million": 1.25,
+        "output_price_per_million": 10,
+        "cache_read_price_per_million": 0.125
+      },
+      {
+        "model_name": "dall-e-3",
+        "model_price": 0.04
+      }
+    ]
+  }
+}
+```

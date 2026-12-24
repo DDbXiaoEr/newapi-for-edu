@@ -1368,6 +1368,14 @@ newapi_2_-edu/
 │   ├── tokenizer.go
 │   ├── tokenkit.go
 │   ├── tokenkit_test.go
+├── tools/
+│   ├── mcp/
+│   │   ├── bootstrap.go
+│   │   ├── main.go
+│   │   ├── pricing.go
+│   │   ├── pricing_test.go
+│   │   ├── server.go
+│   ├── README.md
 ├── types/
 │   ├── price_data.go
 │   ├── rw_map.go
