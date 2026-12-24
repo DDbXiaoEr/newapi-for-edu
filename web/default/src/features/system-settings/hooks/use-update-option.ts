@@ -49,6 +49,10 @@ const STATUS_RELATED_KEYS = new Set([
   'passkey.origins',
   'QuotaRemindEnabled',
   'QuotaRemindThreshold',
+  'RegisterEnabled',
+  'PasswordRegisterEnabled',
+  'ldap.enabled',
+  'cas.enabled',
 ])
 
 export function useUpdateOption() {

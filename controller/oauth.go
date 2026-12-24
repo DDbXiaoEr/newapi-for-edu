@@ -407,6 +407,11 @@ func handleOAuthBind(c *gin.Context, providerName string, provider oauth.Provide
 	return true, notificationFailed
 }
 
+func isExternalAuthAutoProvisionProvider(provider oauth.Provider) bool {
+	_, isCAS := provider.(*oauth.CasProvider)
+	return isCAS && system_setting.GetCasSettings().Enabled
+}
+
 // findOrCreateOAuthUser finds the existing user or creates a new one. For a
 // legacy GitHub binding that still waits for the login verification, it also
 // returns the rewrite to carry into the challenge.
@@ -489,8 +494,11 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		}
 	}
 
-	// User doesn't exist, create new user if registration is enabled
-	if !common.RegisterEnabled {
+	// User doesn't exist, create new user if registration is enabled. CAS is
+	// an external authentication source: when it is enabled platform
+	// registration is forced off, but directory users must still be provisioned
+	// on first login just like LDAP.
+	if !common.RegisterEnabled && !isExternalAuthAutoProvisionProvider(provider) {
 		return nil, nil, &OAuthRegistrationDisabledError{}
 	}
 

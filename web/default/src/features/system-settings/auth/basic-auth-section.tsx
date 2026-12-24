@@ -58,21 +58,31 @@ type BasicAuthFormValues = z.infer<typeof basicAuthSchema>
 
 type BasicAuthSectionProps = {
   defaultValues: BasicAuthFormValues
+  externalAuthEnabled?: boolean
 }
 
-export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
+export function BasicAuthSection({
+  defaultValues,
+  externalAuthEnabled = false,
+}: BasicAuthSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
 
   const formDefaults = useMemo<BasicAuthFormValues>(
     () => ({
       ...defaultValues,
+      PasswordRegisterEnabled: externalAuthEnabled
+        ? false
+        : defaultValues.PasswordRegisterEnabled,
+      RegisterEnabled: externalAuthEnabled
+        ? false
+        : defaultValues.RegisterEnabled,
       EmailDomainWhitelist: defaultValues.EmailDomainWhitelist.split(',')
         .map((domain) => domain.trim())
         .filter(Boolean)
         .join('\n'),
     }),
-    [defaultValues]
+    [defaultValues, externalAuthEnabled]
   )
 
   const form = useForm<BasicAuthFormValues>({
@@ -143,13 +153,18 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
                 <SettingsSwitchContent>
                   <FormLabel>{t('Registration Enabled')}</FormLabel>
                   <FormDescription>
-                    {t('Allow new users to register')}
+                    {externalAuthEnabled
+                      ? t(
+                          'External authentication (LDAP/CAS) is enabled. Platform registration is disabled and cannot be enabled.'
+                        )
+                      : t('Allow new users to register')}
                   </FormDescription>
                 </SettingsSwitchContent>
                 <FormControl>
                   <Switch
-                    checked={field.value}
+                    checked={externalAuthEnabled ? false : field.value}
                     onCheckedChange={field.onChange}
+                    disabled={externalAuthEnabled}
                   />
                 </FormControl>
               </SettingsSwitchItem>
@@ -164,13 +179,18 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
                 <SettingsSwitchContent>
                   <FormLabel>{t('Password Registration')}</FormLabel>
                   <FormDescription>
-                    {t('Allow registration with password')}
+                    {externalAuthEnabled
+                      ? t(
+                          'Platform registration is disabled while external authentication is enabled.'
+                        )
+                      : t('Allow registration with password')}
                   </FormDescription>
                 </SettingsSwitchContent>
                 <FormControl>
                   <Switch
-                    checked={field.value}
+                    checked={externalAuthEnabled ? false : field.value}
                     onCheckedChange={field.onChange}
+                    disabled={externalAuthEnabled}
                   />
                 </FormControl>
               </SettingsSwitchItem>

@@ -22,6 +22,19 @@ import (
 
 const retiredTokenSettingOptionKey = "token_setting.max_user_tokens"
 
+var (
+	ErrRegistrationDisabledByExternalAuth = errors.New("platform registration is disabled while external authentication (LDAP/CAS) is enabled")
+	platformRegistrationOptionKeys        = []string{"RegisterEnabled", "PasswordRegisterEnabled"}
+)
+
+func isPlatformRegistrationOption(key string) bool {
+	return key == "RegisterEnabled" || key == "PasswordRegisterEnabled"
+}
+
+func isExternalAuthOption(key string) bool {
+	return key == "ldap.enabled" || key == "cas.enabled"
+}
+
 type Option struct {
 	Key   string `json:"key" gorm:"primaryKey"`
 	Value string `json:"value"`
@@ -218,7 +231,9 @@ func loadOptionsFromDatabase() {
 	defer passkeyOptionMutex.Unlock()
 	options, _ := AllOption()
 	passkeyOptions := make(map[string]string)
+	rawOptions := make(map[string]string, len(options))
 	for _, option := range options {
+		rawOptions[option.Key] = option.Value
 		if IsPasskeyDomainOption(option.Key) {
 			passkeyOptions[option.Key] = option.Value
 			continue
@@ -229,7 +244,60 @@ func loadOptionsFromDatabase() {
 		}
 	}
 	applyPasskeyDomainOptions(passkeyOptions)
+	if system_setting.IsExternalAuthEnabled() {
+		needsPersist := false
+		for _, key := range platformRegistrationOptionKeys {
+			if rawOptions[key] != "false" {
+				needsPersist = true
+				break
+			}
+		}
+		if needsPersist {
+			if err := forceDisablePlatformRegistration(); err != nil {
+				common.SysLog("failed to disable platform registration for external auth: " + err.Error())
+			}
+		}
+		common.OptionMapRWMutex.Lock()
+		disablePlatformRegistrationInMemoryLocked()
+		common.OptionMapRWMutex.Unlock()
+	}
 	logger.SyncSyslogFromConfig()
+}
+
+func saveOptionValue(key string, value string) error {
+	option := Option{Key: key}
+	if err := DB.FirstOrCreate(&option, Option{Key: key}).Error; err != nil {
+		return err
+	}
+	option.Value = value
+	return DB.Save(&option).Error
+}
+
+// disablePlatformRegistrationInMemoryLocked forces the registration switches
+// off in memory. Callers must hold common.OptionMapRWMutex.
+func disablePlatformRegistrationInMemoryLocked() {
+	common.RegisterEnabled = false
+	common.PasswordRegisterEnabled = false
+	if common.OptionMap == nil {
+		common.OptionMap = make(map[string]string)
+	}
+	common.OptionMap["RegisterEnabled"] = "false"
+	common.OptionMap["PasswordRegisterEnabled"] = "false"
+}
+
+func forceDisablePlatformRegistration() error {
+	if !system_setting.IsExternalAuthEnabled() {
+		return nil
+	}
+	for _, key := range platformRegistrationOptionKeys {
+		if err := saveOptionValue(key, "false"); err != nil {
+			return err
+		}
+		if err := updateOptionMap(key, "false"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func SyncOptions(frequency int) {
@@ -243,6 +311,9 @@ func SyncOptions(frequency int) {
 func validateOptionValue(key string, value string) error {
 	if key == legacyAccessTokenRetireAtKey {
 		return errLegacyRetireAtReadOnly
+	}
+	if isPlatformRegistrationOption(key) && value == "true" && system_setting.IsExternalAuthEnabled() {
+		return ErrRegistrationDisabledByExternalAuth
 	}
 	if err := operation_setting.ValidateQuotaOption(key, value); err != nil {
 		return err
@@ -294,6 +365,7 @@ func UpdateOption(key string, value string) error {
 	if err := validateOptionValue(key, value); err != nil {
 		return err
 	}
+	wasExternalAuthEnabled := system_setting.IsExternalAuthEnabled()
 	// Save to database first
 	option := Option{
 		Key: key,
@@ -308,6 +380,11 @@ func UpdateOption(key string, value string) error {
 	// Update OptionMap
 	if err := updateOptionMap(key, value); err != nil {
 		return err
+	}
+	if isExternalAuthOption(key) && !wasExternalAuthEnabled && system_setting.IsExternalAuthEnabled() {
+		if err := forceDisablePlatformRegistration(); err != nil {
+			return err
+		}
 	}
 	if isSyslogOption(key) {
 		logger.SyncSyslogFromConfig()
@@ -335,6 +412,7 @@ func UpdateOptionsBulk(values map[string]string) error {
 			return err
 		}
 	}
+	wasExternalAuthEnabled := system_setting.IsExternalAuthEnabled()
 	var policySnapshot *RequestPolicySnapshot
 	for key := range values {
 		if IsRequestPolicyOption(key) {
@@ -380,6 +458,11 @@ func UpdateOptionsBulk(values map[string]string) error {
 			syslogChanged = true
 		}
 	}
+	if !wasExternalAuthEnabled && system_setting.IsExternalAuthEnabled() {
+		if err := forceDisablePlatformRegistration(); err != nil {
+			return err
+		}
+	}
 	if policySnapshot != nil {
 		requestPolicySnapshot.Store(policySnapshot)
 	}
@@ -396,12 +479,18 @@ func updateOptionMap(key string, value string) (err error) {
 		common.OptionMapRWMutex.Unlock()
 		return nil
 	}
+	if isPlatformRegistrationOption(key) && value == "true" && system_setting.IsExternalAuthEnabled() {
+		value = "false"
+	}
 	common.OptionMapRWMutex.Lock()
 	defer common.OptionMapRWMutex.Unlock()
 	common.OptionMap[key] = value
 
 	// 检查是否是模型配置 - 使用更规范的方式处理
 	if handleConfigUpdate(key, value) {
+		if system_setting.IsExternalAuthEnabled() {
+			disablePlatformRegistrationInMemoryLocked()
+		}
 		return nil // 已由配置系统处理
 	}
 
@@ -738,6 +827,9 @@ func updateOptionMap(key string, value string) (err error) {
 		common.SyslogTag = value
 	case "SyslogHostname":
 		common.SyslogHostname = value
+	}
+	if system_setting.IsExternalAuthEnabled() {
+		disablePlatformRegistrationInMemoryLocked()
 	}
 	return err
 }

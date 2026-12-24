@@ -32,6 +32,9 @@ const AUTH_SECTIONS = [
     titleKey: 'Basic Authentication',
     build: (settings: AuthSettings) => (
       <BasicAuthSection
+        externalAuthEnabled={Boolean(
+          settings['ldap.enabled'] || settings['cas.enabled']
+        )}
         defaultValues={{
           PasswordLoginEnabled: settings.PasswordLoginEnabled,
           PasswordRegisterEnabled: settings.PasswordRegisterEnabled,

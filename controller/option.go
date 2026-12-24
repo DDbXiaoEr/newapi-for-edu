@@ -226,6 +226,11 @@ func UpdateOption(c *gin.Context) {
 		}
 	}
 	switch option.Key {
+	case "RegisterEnabled", "PasswordRegisterEnabled":
+		if option.Value == "true" && system_setting.IsExternalAuthEnabled() {
+			common.ApiErrorMsg(c, "已启用外部认证（LDAP/CAS），无法开启平台注册功能")
+			return
+		}
 	case "GitHubOAuthEnabled":
 		if option.Value == "true" && common.GitHubClientId == "" {
 			c.JSON(http.StatusOK, gin.H{

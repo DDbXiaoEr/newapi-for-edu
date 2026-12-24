@@ -1329,6 +1329,7 @@ newapi_2_-edu/
 │   ├── system_setting/
 │   │   ├── cas.go
 │   │   ├── discord.go
+│   │   ├── external_auth.go
 │   │   ├── fetch_setting.go
 │   │   ├── group_assignment.go
 │   │   ├── ldap.go
