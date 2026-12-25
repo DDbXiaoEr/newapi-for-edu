@@ -5,10 +5,9 @@
 ## newapi-maintenance-mcp (`tools/mcp`)
 
 - 传输协议：MCP over stdio（每行一个 JSON-RPC 消息，stdout 只输出协议内容，日志全部写入 stderr）。
-- 数据库连接：启动时首次调用工具才懒加载，从环境变量或项目 `.env` 读取 `SQL_DSN`（MySQL / PostgreSQL），与主程序使用同一份配置与定价校验逻辑。
+- 数据库连接：启动时首次调用工具才懒加载，仅从环境变量读取 `SQL_DSN`（MySQL / PostgreSQL），不读取 `.env` 文件；由 MCP 客户端通过环境变量注入。与主程序使用同一份配置与定价校验逻辑。
 - 可用环境变量：
   - `SQL_DSN`：必填，主数据库 DSN。
-  - `NEWAPI_ENV_FILE`：可选，显式指定 `.env` 路径；不指定时会从当前目录向上查找 `.env`。
 
 ### 提供的工具
 
@@ -36,16 +35,16 @@
 ### 构建运行
 
 ```bash
-# 直接运行（cwd 为仓库根目录，自动读取 .env）
-go run ./tools/mcp
+# 直接运行（cwd 为仓库根目录，需要先通过环境变量注入 SQL_DSN）
+SQL_DSN="root:password@tcp(localhost:3306)/newapi" go run ./tools/mcp
 
 # 或通过 Makefile 编译为 build/newapi-mcp
 make mcp_tools
-./build/newapi-mcp
+SQL_DSN="root:password@tcp(localhost:3306)/newapi" ./build/newapi-mcp
 
 # 或手动编译
 go build -o bin/newapi-maintenance-mcp ./tools/mcp
-./bin/newapi-maintenance-mcp
+SQL_DSN="root:password@tcp(localhost:3306)/newapi" ./bin/newapi-maintenance-mcp
 ```
 
 ### MCP 客户端配置示例
@@ -56,7 +55,10 @@ go build -o bin/newapi-maintenance-mcp ./tools/mcp
     "newapi-maintenance": {
       "command": "go",
       "args": ["run", "./tools/mcp"],
-      "cwd": "/path/to/newapi_2_-edu"
+      "cwd": "/path/to/newapi_2_-edu",
+      "env": {
+        "SQL_DSN": "root:password@tcp(localhost:3306)/newapi"
+      }
     }
   }
 }
@@ -69,11 +71,16 @@ go build -o bin/newapi-maintenance-mcp ./tools/mcp
   "mcpServers": {
     "newapi-maintenance": {
       "command": "/path/to/newapi_2_-edu/bin/newapi-maintenance-mcp",
-      "cwd": "/path/to/newapi_2_-edu"
+      "cwd": "/path/to/newapi_2_-edu",
+      "env": {
+        "SQL_DSN": "root:password@tcp(localhost:3306)/newapi"
+      }
     }
   }
 }
 ```
+
+> 注意：`SQL_DSN` 不再从项目 `.env` 读取，必须由 MCP 客户端通过 `env` 注入（或自行在启动前 export）。
 
 调用示例（`tools/call` 的 `arguments`）：
 

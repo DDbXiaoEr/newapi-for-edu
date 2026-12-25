@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -15,7 +14,6 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
-	"github.com/joho/godotenv"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -54,12 +52,11 @@ func initBackend() error {
 		os.Stdout = realStdout
 		keepLogsOffStdout()
 	}()
-	loadDotEnvFiles()
 	keepLogsOffStdout()
 
 	dsn := strings.TrimSpace(os.Getenv("SQL_DSN"))
 	if dsn == "" {
-		return errors.New("SQL_DSN is not configured; set it in the environment or in the project's .env file")
+		return errors.New("SQL_DSN is not configured; inject it through the MCP client environment")
 	}
 
 	db, dbType, err := openDatabase(dsn)
@@ -111,39 +108,6 @@ func openDatabase(dsn string) (*gorm.DB, common.DatabaseType, error) {
 	}
 	db, err := gorm.Open(mysql.Open(dsn), config)
 	return db, common.DatabaseTypeMySQL, err
-}
-
-func loadDotEnvFiles() {
-	if explicit := strings.TrimSpace(os.Getenv("NEWAPI_ENV_FILE")); explicit != "" {
-		if err := godotenv.Load(explicit); err == nil {
-			log.Printf("[newapi-mcp] loaded env file %s", explicit)
-		}
-		return
-	}
-	var candidates []string
-	if cwd, err := os.Getwd(); err == nil {
-		dir := cwd
-		for i := 0; i < 5; i++ {
-			candidates = append(candidates, filepath.Join(dir, ".env"))
-			parent := filepath.Dir(dir)
-			if parent == dir {
-				break
-			}
-			dir = parent
-		}
-	}
-	if exe, err := os.Executable(); err == nil {
-		candidates = append(candidates, filepath.Join(filepath.Dir(exe), ".env"))
-	}
-	for _, candidate := range candidates {
-		if _, err := os.Stat(candidate); err != nil {
-			continue
-		}
-		if err := godotenv.Load(candidate); err == nil {
-			log.Printf("[newapi-mcp] loaded env file %s", candidate)
-		}
-		return
-	}
 }
 
 // keepLogsOffStdout keeps stdout reserved for JSON-RPC messages. The main
