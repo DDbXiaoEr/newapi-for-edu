@@ -18,11 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { Construction } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { RichContent } from '@/components/rich-content'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PROJECT_SOURCE_URL } from '@/lib/constants'
 import { isHttpUrl, normalizeAboutContentType } from '@/lib/content-format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -75,13 +76,28 @@ function EmptyAboutState() {
           <p>
             {t('New API Project Repository:')}{' '}
             <a
-              href='https://github.com/QuantumNous/new-api'
+              href={PROJECT_SOURCE_URL}
               target='_blank'
               rel='noopener noreferrer'
               className='text-primary hover:underline'
             >
-              {t('https://github.com/QuantumNous/new-api')}
+              {PROJECT_SOURCE_URL}
             </a>
+          </p>
+          <p className='text-muted-foreground'>
+            <Trans
+              i18nKey='由 <author>V0ker</author> 二次开发。'
+              components={{
+                author: (
+                  <a
+                    href='https://blog.quanxiaoer.me/AboutMe/'
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className='text-primary hover:underline'
+                  />
+                ),
+              }}
+            />
           </p>
           <p className='text-muted-foreground'>
             <a

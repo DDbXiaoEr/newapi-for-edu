@@ -127,5 +127,16 @@ describe('about page', () => {
       await screen.findByRole('heading', { name: 'No About Content Set' })
     ).toBeVisible()
     expect(screen.queryByTitle('About')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', {
+        name: 'https://github.com/DDbXiaoEr/newapi-for-edu',
+      })
+    ).toHaveAttribute('href', 'https://github.com/DDbXiaoEr/newapi-for-edu')
+    const author = screen.getByRole('link', { name: 'V0ker' })
+    expect(author).toHaveAttribute(
+      'href',
+      'https://blog.quanxiaoer.me/AboutMe/'
+    )
+    expect(author.parentElement).toHaveTextContent('由 V0ker 二次开发。')
   })
 })

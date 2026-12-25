@@ -3734,7 +3734,7 @@
     "NEW": "新",
     "New API": "New API",
     "New API &lt;noreply@example.com&gt;": "New API &lt;noreply@example.com&gt;",
-    "New API Project Repository:": "New API 項目倉庫：",
+    "New API Project Repository:": "本項目倉庫：",
     "New API's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently": "New API 的靈活接入渠道，可依介面設定上游位址與驗證方式，選擇原生轉發或專案支援的協定轉換，並獨立設定模型清單和餘額查詢",
     "New domain: {{domain}}": "新網域：{{domain}}",
     "New email verification code": "新信箱驗證碼",
