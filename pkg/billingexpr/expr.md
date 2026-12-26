@@ -212,16 +212,18 @@ peak() ? tier("peak", p * 0.3 + cr * 0.006 + c * 1.2) : tier("off_peak", p * 0.1
 
 ### Shared Peak Schedule
 
-Administrators configure one weekly peak schedule in Billing settings (`billing_setting.peak_schedule`:
-`enabled` master switch, timezone, weekday numbers 0=Sunday..6=Saturday, and HH:MM start/end ranges; ranges
-may cross midnight and use the start day; `24:00` is a valid end). Times outside every configured period
-are off-peak. `peak()` reads this schedule; it returns false when no periods are configured. When the master
-switch is disabled, each model uses the price selected in its model pricing settings
-(`billing_setting.peak_fallback`: `peak` or `off_peak`, default `off_peak`). The effective schedule is
-frozen together with the request clock (`RequestInput.Now`) in the billing snapshot so pre-consume and
-settlement always agree. Request-rule tracing recognizes `peak()` like the other time probes. The visual
-editor exposes a "Peak period" condition and a peak/off-peak preset; model pricing shows the fallback price
-selector for expressions that use `peak()`.
+Administrators configure one peak schedule in Billing settings (`billing_setting.peak_schedule`:
+`enabled` master switch, timezone, weekday numbers 0=Sunday..6=Saturday or inclusive local `YYYY-MM-DD`
+date ranges, and HH:MM start/end ranges; time ranges may cross midnight and use the start day; `24:00` is
+a valid end). A period can select weekdays, specific dates, or both (matched as OR). Times outside every
+configured period are off-peak. `off_peak_date_ranges` lists local calendar dates or ranges that always
+bill at off-peak—useful for public holidays that fall on a weekday—even when they match a peak period.
+`peak()` reads this schedule; it returns false when no periods are configured. When the master switch is
+disabled, each model uses the price selected in its model pricing settings (`billing_setting.peak_fallback`:
+`peak` or `off_peak`, default `off_peak`). The effective schedule is frozen together with the request clock
+(`RequestInput.Now`) in the billing snapshot so pre-consume and settlement always agree. Request-rule tracing
+recognizes `peak()` like the other time probes. The visual editor exposes a "Peak period" condition and a
+peak/off-peak preset; model pricing shows the fallback price selector for expressions that use `peak()`.
 
 ### Fixed Request Prices
 

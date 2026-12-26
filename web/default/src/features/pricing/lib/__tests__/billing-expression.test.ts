@@ -33,6 +33,7 @@ import { readTokenTierChain } from '../billing-expression/display'
 import { compileBillingExpression } from '../billing-expression/parser'
 import {
   DEFAULT_PEAK_SCHEDULE,
+  isPeakAt,
   resolvePeakScheduleForFallback,
   setDefaultPeakSchedule,
 } from '../billing-expression/peak-schedule'
@@ -300,6 +301,42 @@ describe('local billing expression evaluation', () => {
     )
     expect(summary?.isTimePricing).toBe(true)
     expect(summary?.tier?.label).toBe('peak')
+  })
+  test('matches peak date ranges and off-peak exception dates', () => {
+    const dateSchedule = {
+      enabled: true,
+      timezone: 'Asia/Shanghai',
+      periods: [
+        {
+          days: [],
+          date_ranges: [{ start: '2026-10-01', end: '2026-10-07' }],
+          start: '09:00',
+          end: '18:00',
+        },
+      ],
+      off_peak_date_ranges: [{ start: '2026-10-03' }],
+    }
+    expect(isPeakAt(new Date('2026-10-01T10:00:00+08:00'), dateSchedule)).toBe(
+      true
+    )
+    expect(isPeakAt(new Date('2026-10-03T10:00:00+08:00'), dateSchedule)).toBe(
+      false
+    )
+    expect(isPeakAt(new Date('2026-10-08T10:00:00+08:00'), dateSchedule)).toBe(
+      false
+    )
+
+    const weeklyWithHoliday = {
+      ...DEFAULT_PEAK_SCHEDULE,
+      off_peak_date_ranges: [{ start: '2026-10-01', end: '2026-10-01' }],
+    }
+    // 2026-10-01 is Thursday, normally a peak weekday.
+    expect(
+      isPeakAt(new Date('2026-10-01T10:00:00+08:00'), weeklyWithHoliday)
+    ).toBe(false)
+    expect(
+      isPeakAt(new Date('2026-10-02T10:00:00+08:00'), weeklyWithHoliday)
+    ).toBe(true)
   })
   test('uses the selected model price when peak/off-peak billing is disabled', () => {
     const expression =

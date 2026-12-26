@@ -8,23 +8,36 @@ import (
 	"time"
 )
 
-// PeakPeriod is one weekly peak window. Days use Go's weekday numbering
-// (0=Sunday, 6=Saturday) and apply to the local start day for windows that
-// cross midnight. Start and End are HH:MM, with 24:00 allowed only as an end.
-type PeakPeriod struct {
-	Days  []int  `json:"days"`
+// PeakDateRange is an inclusive local calendar-date range (YYYY-MM-DD).
+// An empty End means the same day as Start.
+type PeakDateRange struct {
 	Start string `json:"start"`
 	End   string `json:"end"`
 }
 
+// PeakPeriod is one peak window. Days use Go's weekday numbering
+// (0=Sunday, 6=Saturday); DateRanges select local calendar dates instead of
+// weekdays. Either selector may be used, and dates in both selectors match.
+// Selectors apply to the local start day for windows that cross midnight.
+// Start and End are HH:MM, with 24:00 allowed only as an end.
+type PeakPeriod struct {
+	Days       []int           `json:"days,omitempty"`
+	DateRanges []PeakDateRange `json:"date_ranges,omitempty"`
+	Start      string          `json:"start"`
+	End        string          `json:"end"`
+}
+
 // PeakSchedule is the shared administrator-configured peak window used by the
 // peak() billing expression function. Times outside every period are off-peak.
+// OffPeakDateRanges force matching local dates to off-peak, for example public
+// holidays that fall on an otherwise weekly peak weekday.
 type PeakSchedule struct {
 	// Enabled defaults to true when omitted, preserving schedules saved before
 	// the master switch existed.
-	Enabled  *bool        `json:"enabled,omitempty"`
-	Timezone string       `json:"timezone"`
-	Periods  []PeakPeriod `json:"periods"`
+	Enabled           *bool           `json:"enabled,omitempty"`
+	Timezone          string          `json:"timezone"`
+	Periods           []PeakPeriod    `json:"periods"`
+	OffPeakDateRanges []PeakDateRange `json:"off_peak_date_ranges,omitempty"`
 }
 
 func (s PeakSchedule) IsEnabled() bool {
@@ -81,8 +94,8 @@ func ValidatePeakSchedule(schedule PeakSchedule) error {
 		}
 	}
 	for index, period := range schedule.Periods {
-		if len(period.Days) == 0 {
-			return fmt.Errorf("period %d must select at least one weekday", index+1)
+		if len(period.Days) == 0 && len(period.DateRanges) == 0 {
+			return fmt.Errorf("period %d must select at least one weekday or date", index+1)
 		}
 		seen := make(map[int]bool, len(period.Days))
 		for _, day := range period.Days {
@@ -93,6 +106,11 @@ func ValidatePeakSchedule(schedule PeakSchedule) error {
 				return fmt.Errorf("period %d repeats weekday %d", index+1, day)
 			}
 			seen[day] = true
+		}
+		for rangeIndex, dateRange := range period.DateRanges {
+			if err := validatePeakDateRange(dateRange); err != nil {
+				return fmt.Errorf("period %d date range %d: %w", index+1, rangeIndex+1, err)
+			}
 		}
 		start, err := parsePeakClock(period.Start, false)
 		if err != nil {
@@ -106,7 +124,59 @@ func ValidatePeakSchedule(schedule PeakSchedule) error {
 			return fmt.Errorf("period %d: start and end must differ; use 00:00-24:00 for all day", index+1)
 		}
 	}
+	for index, dateRange := range schedule.OffPeakDateRanges {
+		if err := validatePeakDateRange(dateRange); err != nil {
+			return fmt.Errorf("off-peak date range %d: %w", index+1, err)
+		}
+	}
 	return nil
+}
+
+func validatePeakDateRange(dateRange PeakDateRange) error {
+	startText := strings.TrimSpace(dateRange.Start)
+	if startText == "" {
+		return fmt.Errorf("start date is required")
+	}
+	start, err := time.Parse("2006-01-02", startText)
+	if err != nil {
+		return fmt.Errorf("start date %q must use YYYY-MM-DD", dateRange.Start)
+	}
+	endText := strings.TrimSpace(dateRange.End)
+	if endText == "" {
+		endText = startText
+	}
+	end, err := time.Parse("2006-01-02", endText)
+	if err != nil {
+		return fmt.Errorf("end date %q must use YYYY-MM-DD", dateRange.End)
+	}
+	if end.Before(start) {
+		return fmt.Errorf("end date %q must not be before start date %q", endText, startText)
+	}
+	return nil
+}
+
+func dateInPeakRanges(date string, ranges []PeakDateRange) bool {
+	for _, dateRange := range ranges {
+		start := strings.TrimSpace(dateRange.Start)
+		if start == "" {
+			continue
+		}
+		end := strings.TrimSpace(dateRange.End)
+		if end == "" {
+			end = start
+		}
+		if date >= start && date <= end {
+			return true
+		}
+	}
+	return false
+}
+
+func periodMatchesDate(period PeakPeriod, local time.Time) bool {
+	if slices.Contains(period.Days, int(local.Weekday())) {
+		return true
+	}
+	return dateInPeakRanges(local.Format("2006-01-02"), period.DateRanges)
 }
 
 // IsPeakAt reports whether now falls inside any configured peak window.
@@ -122,10 +192,13 @@ func (s PeakSchedule) IsPeakAt(now time.Time) bool {
 		}
 	}
 	local := now.In(loc)
+	if dateInPeakRanges(local.Format("2006-01-02"), s.OffPeakDateRanges) {
+		return false
+	}
 	minute := local.Hour()*60 + local.Minute()
-	weekday := int(local.Weekday())
+	previousDay := local.AddDate(0, 0, -1)
 	for _, period := range s.Periods {
-		if len(period.Days) == 0 {
+		if len(period.Days) == 0 && len(period.DateRanges) == 0 {
 			continue
 		}
 		start, startErr := parsePeakClock(period.Start, false)
@@ -134,15 +207,15 @@ func (s PeakSchedule) IsPeakAt(now time.Time) bool {
 			continue
 		}
 		if start < end {
-			if slices.Contains(period.Days, weekday) && minute >= start && minute < end {
+			if periodMatchesDate(period, local) && minute >= start && minute < end {
 				return true
 			}
 			continue
 		}
-		if minute >= start && slices.Contains(period.Days, weekday) {
+		if minute >= start && periodMatchesDate(period, local) {
 			return true
 		}
-		if minute < end && slices.Contains(period.Days, (weekday+6)%7) {
+		if minute < end && periodMatchesDate(period, previousDay) {
 			return true
 		}
 	}
@@ -152,8 +225,9 @@ func (s PeakSchedule) IsPeakAt(now time.Time) bool {
 // Clone returns a deep copy safe to freeze into a request snapshot.
 func (s PeakSchedule) Clone() PeakSchedule {
 	clone := PeakSchedule{
-		Timezone: s.Timezone,
-		Periods:  make([]PeakPeriod, len(s.Periods)),
+		Timezone:          s.Timezone,
+		Periods:           make([]PeakPeriod, len(s.Periods)),
+		OffPeakDateRanges: clonePeakDateRanges(s.OffPeakDateRanges),
 	}
 	if s.Enabled != nil {
 		enabled := *s.Enabled
@@ -161,10 +235,20 @@ func (s PeakSchedule) Clone() PeakSchedule {
 	}
 	for index, period := range s.Periods {
 		clone.Periods[index] = PeakPeriod{
-			Days:  append([]int(nil), period.Days...),
-			Start: period.Start,
-			End:   period.End,
+			Days:       append([]int(nil), period.Days...),
+			DateRanges: clonePeakDateRanges(period.DateRanges),
+			Start:      period.Start,
+			End:        period.End,
 		}
 	}
 	return clone
+}
+
+func clonePeakDateRanges(ranges []PeakDateRange) []PeakDateRange {
+	if ranges == nil {
+		return nil
+	}
+	cloned := make([]PeakDateRange, len(ranges))
+	copy(cloned, ranges)
+	return cloned
 }

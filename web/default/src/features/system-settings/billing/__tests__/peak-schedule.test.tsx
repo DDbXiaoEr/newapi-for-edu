@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -117,6 +123,69 @@ test('blocks saving an invalid peak time and explains the error', async () => {
     screen.getByRole('button', { name: 'Save peak/off-peak schedule' })
   ).toBeDisabled()
   expect(put).not.toHaveBeenCalled()
+})
+
+test('configures peak periods by date and off-peak holiday dates', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  renderSection()
+  await userEvent.click(
+    screen.getByRole('combobox', { name: 'Peak period 1 date selection' })
+  )
+  await userEvent.click(screen.getByRole('option', { name: 'By date' }))
+  fireEvent.change(screen.getByLabelText('Peak period 1 date 1 start date'), {
+    target: { value: '2026-10-01' },
+  })
+  fireEvent.change(screen.getByLabelText('Peak period 1 date 1 end date'), {
+    target: { value: '2026-10-07' },
+  })
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Add off-peak date' })
+  )
+  fireEvent.change(screen.getByLabelText('Off-peak date 1 start date'), {
+    target: { value: '2026-10-03' },
+  })
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Save peak/off-peak schedule' })
+  )
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  const [, payload] = put.mock.calls[0] as [
+    string,
+    { key: string; value: string },
+  ]
+  expect(JSON.parse(payload.value)).toEqual({
+    enabled: true,
+    timezone: 'Asia/Shanghai',
+    periods: [
+      {
+        date_ranges: [{ start: '2026-10-01', end: '2026-10-07' }],
+        start: '09:00',
+        end: '12:00',
+      },
+    ],
+    off_peak_date_ranges: [{ start: '2026-10-03', end: '2026-10-03' }],
+  })
+})
+
+test('blocks saving a date range whose end is before its start', async () => {
+  renderSection()
+  await userEvent.click(
+    screen.getByRole('combobox', { name: 'Peak period 1 date selection' })
+  )
+  await userEvent.click(screen.getByRole('option', { name: 'By date' }))
+  fireEvent.change(screen.getByLabelText('Peak period 1 date 1 start date'), {
+    target: { value: '2026-10-07' },
+  })
+  fireEvent.change(screen.getByLabelText('Peak period 1 date 1 end date'), {
+    target: { value: '2026-10-01' },
+  })
+  expect(
+    screen.getByText('End date must not be before start date.')
+  ).toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Save peak/off-peak schedule' })
+  ).toBeDisabled()
 })
 
 test('removes and adds peak periods with stable accessible labels', async () => {

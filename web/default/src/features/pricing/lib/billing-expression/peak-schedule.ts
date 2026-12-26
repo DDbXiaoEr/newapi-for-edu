@@ -18,9 +18,18 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { BillingExpressionError, type TimeFunction } from './types'
 
+export type BillingPeakDateRange = {
+  /** YYYY-MM-DD, inclusive. */
+  start: string
+  /** YYYY-MM-DD, inclusive; empty means the same day as start. */
+  end?: string
+}
+
 export type BillingPeakPeriod = {
   /** Go weekday numbers: 0=Sunday, 6=Saturday. */
   days: number[]
+  /** Local calendar date ranges selected instead of weekdays. */
+  date_ranges?: BillingPeakDateRange[]
   /** HH:MM, inclusive start. */
   start: string
   /** HH:MM, exclusive end; 24:00 is allowed. */
@@ -31,6 +40,8 @@ export type BillingPeakSchedule = {
   enabled?: boolean
   timezone: string
   periods: BillingPeakPeriod[]
+  /** Local dates always charged at the off-peak price, e.g. public holidays. */
+  off_peak_date_ranges?: BillingPeakDateRange[]
 }
 
 export type PeakFallback = 'peak' | 'off_peak'
@@ -42,11 +53,21 @@ export const DEFAULT_PEAK_SCHEDULE: BillingPeakSchedule = {
     { days: [1, 2, 3, 4, 5], start: '09:00', end: '12:00' },
     { days: [1, 2, 3, 4, 5], start: '14:00', end: '18:00' },
   ],
+  off_peak_date_ranges: [],
 }
 
 let defaultPeakSchedule: BillingPeakSchedule = clonePeakSchedule(
   DEFAULT_PEAK_SCHEDULE
 )
+
+function cloneDateRanges(
+  ranges: BillingPeakDateRange[] | undefined
+): BillingPeakDateRange[] {
+  return (ranges ?? []).map((range) => ({
+    start: range.start ?? '',
+    end: range.end ?? '',
+  }))
+}
 
 function clonePeakSchedule(schedule: BillingPeakSchedule): BillingPeakSchedule {
   return {
@@ -54,9 +75,11 @@ function clonePeakSchedule(schedule: BillingPeakSchedule): BillingPeakSchedule {
     timezone: schedule.timezone ?? '',
     periods: (schedule.periods ?? []).map((period) => ({
       days: [...(period.days ?? [])],
+      date_ranges: cloneDateRanges(period.date_ranges),
       start: period.start ?? '',
       end: period.end ?? '',
     })),
+    off_peak_date_ranges: cloneDateRanges(schedule.off_peak_date_ranges),
   }
 }
 
@@ -77,6 +100,7 @@ export function resolvePeakScheduleForFallback(
   const base = {
     enabled: true,
     timezone: schedule.timezone,
+    off_peak_date_ranges: [],
   }
   if (fallback === 'peak') {
     return {
@@ -100,30 +124,52 @@ export function parsePeakSchedule(raw: unknown): BillingPeakSchedule | null {
   if (typeof value.timezone !== 'string') return null
   const rawPeriods = value.periods ?? []
   if (!Array.isArray(rawPeriods)) return null
+  const parseRanges = (rawRanges: unknown): BillingPeakDateRange[] | null => {
+    if (rawRanges === undefined || rawRanges === null) return []
+    if (!Array.isArray(rawRanges)) return null
+    const ranges: BillingPeakDateRange[] = []
+    for (const entry of rawRanges) {
+      if (!entry || typeof entry !== 'object') return null
+      const range = entry as Record<string, unknown>
+      if (
+        typeof range.start !== 'string' ||
+        (range.end !== undefined && typeof range.end !== 'string')
+      ) {
+        return null
+      }
+      ranges.push({ start: range.start, end: (range.end as string) ?? '' })
+    }
+    return ranges
+  }
   const periods: BillingPeakPeriod[] = []
   for (const entry of rawPeriods) {
     if (!entry || typeof entry !== 'object') return null
     const period = entry as Record<string, unknown>
+    const days = period.days ?? []
+    const dateRanges = parseRanges(period.date_ranges)
     if (
-      !Array.isArray(period.days) ||
-      !period.days.every(
-        (day) => typeof day === 'number' && Number.isInteger(day)
-      ) ||
+      !Array.isArray(days) ||
+      !days.every((day) => typeof day === 'number' && Number.isInteger(day)) ||
+      dateRanges === null ||
       typeof period.start !== 'string' ||
       typeof period.end !== 'string'
     ) {
       return null
     }
     periods.push({
-      days: period.days as number[],
+      days: days as number[],
+      date_ranges: dateRanges,
       start: period.start,
       end: period.end,
     })
   }
+  const offPeakDateRanges = parseRanges(value.off_peak_date_ranges)
+  if (offPeakDateRanges === null) return null
   return {
     enabled: value.enabled !== false,
     timezone: value.timezone,
     periods,
+    off_peak_date_ranges: offPeakDateRanges,
   }
 }
 
@@ -136,6 +182,33 @@ function parseClock(value: string, allowEndOfDay: boolean): number | null {
   const minute = Number(match[2])
   if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null
   return hour * 60 + minute
+}
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+function isValidDate(value: string): boolean {
+  if (!DATE_PATTERN.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return (
+    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+  )
+}
+
+function validateDateRanges(
+  ranges: BillingPeakDateRange[],
+  label: string
+): string | null {
+  for (const range of ranges) {
+    const start = range.start.trim()
+    const end = range.end?.trim() || start
+    if (!start) return `${label} requires a start date.`
+    if (!isValidDate(start) || !isValidDate(end)) {
+      return 'Enter dates in YYYY-MM-DD format.'
+    }
+    if (end < start) {
+      return 'End date must not be before start date.'
+    }
+  }
+  return null
 }
 
 export function validatePeakSchedule(
@@ -152,8 +225,9 @@ export function validatePeakSchedule(
   }
   for (let index = 0; index < schedule.periods.length; index++) {
     const period = schedule.periods[index]
-    if (period.days.length === 0) {
-      return 'Each peak period needs at least one weekday.'
+    const dateRanges = period.date_ranges ?? []
+    if (period.days.length === 0 && dateRanges.length === 0) {
+      return 'Each peak period needs at least one weekday or date.'
     }
     if (
       new Set(period.days).size !== period.days.length ||
@@ -161,6 +235,8 @@ export function validatePeakSchedule(
     ) {
       return 'Choose valid weekdays.'
     }
+    const dateError = validateDateRanges(dateRanges, 'Peak date range')
+    if (dateError) return dateError
     const start = parseClock(period.start, false)
     const end = parseClock(period.end, true)
     if (start === null || end === null) {
@@ -170,13 +246,17 @@ export function validatePeakSchedule(
       return 'Start and end must differ; use 00:00-24:00 for all day.'
     }
   }
+  const offPeakError = validateDateRanges(
+    schedule.off_peak_date_ranges ?? [],
+    'Off-peak date range'
+  )
+  if (offPeakError) return offPeakError
   return null
 }
 
-export function timeInBillingZone(
-  now: Date,
-  zone: string
-): Record<TimeFunction, number> {
+type BillingZoneParts = Record<TimeFunction, number> & { year: number }
+
+function billingZoneParts(now: Date, zone: string): BillingZoneParts {
   if (!Number.isFinite(now.getTime())) {
     throw new BillingExpressionError({
       code: 'type',
@@ -204,6 +284,7 @@ export function timeInBillingZone(
       hour: 'numeric',
       minute: 'numeric',
       weekday: 'short',
+      year: 'numeric',
       month: 'numeric',
       day: 'numeric',
     })
@@ -216,6 +297,7 @@ export function timeInBillingZone(
     }
   } catch {
     return {
+      year: now.getUTCFullYear(),
       hour: now.getUTCHours(),
       minute: now.getUTCMinutes(),
       weekday: now.getUTCDay(),
@@ -227,6 +309,7 @@ export function timeInBillingZone(
     formatter.formatToParts(now).map((part) => [part.type, part.value])
   )
   return {
+    year: Number(parts.year),
     hour: Number(parts.hour),
     minute: Number(parts.minute),
     weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(
@@ -237,18 +320,67 @@ export function timeInBillingZone(
   }
 }
 
+export function timeInBillingZone(
+  now: Date,
+  zone: string
+): Record<TimeFunction, number> {
+  const { year: _year, ...timeValues } = billingZoneParts(now, zone)
+  return timeValues
+}
+
+function dateInRanges(
+  date: string,
+  ranges: BillingPeakDateRange[] | undefined
+): boolean {
+  return (ranges ?? []).some((range) => {
+    const start = range.start.trim()
+    if (!start) return false
+    const end = range.end?.trim() || start
+    return date >= start && date <= end
+  })
+}
+
+function localDateKey(parts: BillingZoneParts): string {
+  return `${String(parts.year).padStart(4, '0')}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`
+}
+
+function previousLocalDate(parts: BillingZoneParts): {
+  weekday: number
+  date: string
+} {
+  const current = new Date(
+    Date.UTC(parts.year, parts.month - 1, parts.day) - 24 * 60 * 60 * 1000
+  )
+  return {
+    weekday: current.getUTCDay(),
+    date: `${String(current.getUTCFullYear()).padStart(4, '0')}-${String(current.getUTCMonth() + 1).padStart(2, '0')}-${String(current.getUTCDate()).padStart(2, '0')}`,
+  }
+}
+
+function periodMatchesDate(
+  period: BillingPeakPeriod,
+  weekday: number,
+  date: string
+): boolean {
+  if (period.days.includes(weekday)) return true
+  return dateInRanges(date, period.date_ranges)
+}
+
 export function isPeakAt(now: Date, schedule: BillingPeakSchedule): boolean {
   if (schedule.enabled === false || schedule.periods.length === 0) return false
-  const local = timeInBillingZone(now, schedule.timezone || 'UTC')
+  const local = billingZoneParts(now, schedule.timezone || 'UTC')
+  const localDate = localDateKey(local)
+  if (dateInRanges(localDate, schedule.off_peak_date_ranges)) return false
   const minute = local.hour * 60 + local.minute
+  const previous = previousLocalDate(local)
   for (const period of schedule.periods) {
-    if (period.days.length === 0) continue
+    if (period.days.length === 0 && !(period.date_ranges ?? []).length) continue
     const start = parseClock(period.start, false)
     const end = parseClock(period.end, true)
     if (start === null || end === null || start === end) continue
     if (start < end) {
       if (
-        period.days.includes(local.weekday) &&
+        periodMatchesDate(period, local.weekday, localDate) &&
         minute >= start &&
         minute < end
       ) {
@@ -256,8 +388,16 @@ export function isPeakAt(now: Date, schedule: BillingPeakSchedule): boolean {
       }
       continue
     }
-    if (minute >= start && period.days.includes(local.weekday)) return true
-    if (minute < end && period.days.includes((local.weekday + 6) % 7)) {
+    if (
+      minute >= start &&
+      periodMatchesDate(period, local.weekday, localDate)
+    ) {
+      return true
+    }
+    if (
+      minute < end &&
+      periodMatchesDate(period, previous.weekday, previous.date)
+    ) {
       return true
     }
   }
