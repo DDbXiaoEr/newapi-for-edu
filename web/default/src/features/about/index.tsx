@@ -25,7 +25,9 @@ import { RichContent } from '@/components/rich-content'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PROJECT_SOURCE_URL } from '@/lib/constants'
 import { isHttpUrl, normalizeAboutContentType } from '@/lib/content-format'
+import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getAboutContent } from './api'
 
@@ -56,6 +58,9 @@ function AboutHtmlFrame(props: {
 
 function EmptyAboutState() {
   const { t } = useTranslation()
+  const isAdmin = useAuthStore(
+    (state) => (state.auth.user?.role ?? 0) >= ROLE.ADMIN
+  )
   const currentYear = new Date().getFullYear()
 
   return (
@@ -66,11 +71,13 @@ function EmptyAboutState() {
         </div>
         <div className='space-y-2'>
           <h2 className='text-2xl font-bold'>{t('No About Content Set')}</h2>
-          <p className='text-muted-foreground'>
-            {t(
-              'The administrator has not configured any about content yet. You can set it in the settings page as HTML (iframe) or Markdown.'
-            )}
-          </p>
+          {isAdmin && (
+            <p className='text-muted-foreground'>
+              {t(
+                'The administrator has not configured any about content yet. You can set it in the settings page as HTML (iframe) or Markdown.'
+              )}
+            </p>
+          )}
         </div>
         <div className='space-y-4 text-sm'>
           <p>

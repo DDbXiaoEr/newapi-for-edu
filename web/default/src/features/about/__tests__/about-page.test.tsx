@@ -21,6 +21,9 @@ import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
+
 import { getAboutContent } from '../api'
 import { About } from '../index'
 
@@ -46,6 +49,7 @@ beforeEach(() => {
   client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
+  useAuthStore.getState().auth.setUser(null)
 })
 
 afterEach(() => {
@@ -138,5 +142,29 @@ describe('about page', () => {
       'https://blog.quanxiaoer.me/AboutMe/'
     )
     expect(author.parentElement).toHaveTextContent('由 V0ker 二次开发。')
+    expect(
+      screen.queryByText(
+        'The administrator has not configured any about content yet. You can set it in the settings page as HTML (iframe) or Markdown.'
+      )
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows the settings guidance to administrators when about content is empty', async () => {
+    useAuthStore
+      .getState()
+      .auth.setUser({ id: 1, username: 'admin', role: ROLE.ADMIN })
+    vi.mocked(getAboutContent).mockResolvedValue({
+      success: true,
+      message: '',
+      data: '',
+    })
+
+    showAbout()
+
+    expect(
+      await screen.findByText(
+        'The administrator has not configured any about content yet. You can set it in the settings page as HTML (iframe) or Markdown.'
+      )
+    ).toBeVisible()
   })
 })
