@@ -96,6 +96,12 @@ Différences par rapport à l'amont [NEWAPI](https://github.com/Calcium-Ion/new-
 | Kubernetes | ✅ Fait | `kubernetes/` : Deployment, Service, HPA, ConfigMap/Secret et dépendances externes |
 | Builds amd64 / arm64 | ✅ Fait | `make` compile Linux amd64/arm64, images backend-seul et all-in-one |
 
+### ⏰ Améliorations de facturation
+
+| Fonctionnalité | Statut | Description |
+|----------------|--------|-------------|
+| Facturation heures pleines / creuses | ✅ Fait | Plage horaire partagée + branchement `peak()` dans les expressions de facturation des modèles ; prise en charge des plages par jour de semaine/date, des plages à cheval sur minuit et des exceptions jours fériés en heures creuses ; prix de repli plein/creux par modèle lorsque l'interrupteur est désactivé |
+
 ---
 
 ## 🚀 Démarrage rapide
@@ -136,6 +142,7 @@ Image backend seul (sans frontend intégré) : `make docker-backend` → `newapi
 ### 🎓 Documentation de l'édition universitaire personnalisée
 - LDAP / CAS : Paramètres système → Authentification
 - Liaison groupe-canal : facturation / paramètres de groupe
+- Facturation heures pleines / creuses : Paramètres système → Facturation → Plage heures pleines / creuses ; utilisez `peak()` / `!peak()` dans les expressions de prix des modèles (l'éditeur visuel propose un préréglage « Facturation heures pleines / creuses »)
 - Manifestes de déploiement : `docker-compose/`, `kubernetes/`
 
 ---
@@ -171,6 +178,7 @@ Image backend seul (sans frontend intégré) : `make docker-backend` → `newapi
 - 🧾 **Sessions + syslog** : sessions côté serveur avec révocation ; syslog optionnel avec timeout de connexion
 - 🚢 **Déploiement campus** : plus de SQLite ; stack Docker Compose et Kubernetes + HPA
 - 🗄️ **Stockage d'artefacts S3** : les artefacts des tâches image/vidéo sont copiés vers un stockage compatible S3 (RustFS, MinIO, AWS S3) ; les téléchargements restent proxifiés et les identifiants ne sont jamais exposés aux clients
+- ⏰ **Facturation heures pleines / creuses** : plage horaire partagée (activée par défaut, `Asia/Shanghai`, lundi–vendredi 09:00–12:00 et 14:00–18:00) avec périodes de pointe définies par jour de semaine ou plage de dates, fin `24:00` et plages à cheval sur minuit ; les « Dates d'exception heures creuses » forcent les jours fériés au tarif creux. Les expressions de facturation des modèles utilisent `peak()` / `!peak()` ; lorsque l'interrupteur principal est désactivé, chaque modèle utilise son prix de repli plein ou creux. Le snapshot de facturation fige la plage effective et l'heure de la requête afin que la réservation et le règlement concordent
 - 📚 **Gestion des cours / classes** (🔜 Prévu)
 
 ---

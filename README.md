@@ -96,6 +96,12 @@ Deltas versus upstream [NEWAPI](https://github.com/Calcium-Ion/new-api). Everyth
 | Kubernetes | ✅ Done | `kubernetes/` includes Deployment, Service, HPA, ConfigMap/Secret, and external dependency manifests |
 | amd64 / arm64 builds | ✅ Done | `make` cross-compiles Linux amd64/arm64, plus pure-backend and all-in-one images |
 
+### ⏰ Billing enhancements
+
+| Feature | Status | Description |
+|---------|--------|-------------|
+| Peak / off-peak billing | ✅ Done | Shared peak schedule + `peak()` branching in model billing expressions; supports weekday/date ranges, cross-midnight periods, and holiday off-peak exceptions; per-model peak/off-peak fallback price when the switch is off |
+
 ---
 
 ## 🚀 Quick Start
@@ -136,6 +142,7 @@ Since this project is developed on top of NEWAPI, most basic functionality docum
 ### 🎓 University Custom Edition Documentation
 - LDAP / CAS: System Settings → Authentication
 - Group-channel bindings: billing / group settings
+- Peak / off-peak billing: System Settings → Billing → Peak / Off-peak Schedule; use `peak()` / `!peak()` in model pricing expressions (the visual editor includes a "Peak / off-peak pricing" preset)
 - Deployment manifests: `docker-compose/`, `kubernetes/`
 
 ---
@@ -171,6 +178,7 @@ Since this project is developed on top of NEWAPI, most basic functionality docum
 - 🧾 **Login sessions + syslog**: server-side sessions with revocation; optional syslog with a dial timeout
 - 🚢 **Campus deployment**: no SQLite; Docker Compose stack and Kubernetes + HPA
 - 🗄️ **S3 artifact storage**: image/video task artifacts are copied to S3-compatible storage (RustFS, MinIO, AWS S3); downloads stay proxied so credentials never reach clients
+- ⏰ **Peak / off-peak billing**: shared peak schedule (enabled by default, `Asia/Shanghai`, Mon–Fri 09:00–12:00 and 14:00–18:00) with peak periods selected by weekday or date range, `24:00` end times, and cross-midnight ranges; "Off-peak exception dates" force holidays to the off-peak price. Model billing expressions branch with `peak()` / `!peak()`; when the master switch is off, each model falls back to its configured peak or off-peak price. The billing snapshot freezes the effective schedule and request time so reservation and settlement agree
 - 📚 **Course / class management** (🔜 Planned)
 
 ---
