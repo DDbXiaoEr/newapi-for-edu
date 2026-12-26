@@ -3,6 +3,7 @@ package billingexpr
 import (
 	"crypto/sha256"
 	"fmt"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 )
@@ -14,6 +15,10 @@ type RequestInput struct {
 	// ImageCount is a validated billing quantity, separate from the frozen
 	// request's n. Settlement can replace it with the actual returned count.
 	ImageCount *int
+	// Now freezes the billing clock for one request. Zero means time.Now().
+	Now time.Time
+	// PeakSchedule freezes the shared peak window for one request.
+	PeakSchedule *PeakSchedule
 }
 
 // TokenParams holds all token dimensions passed into an Expr evaluation.
@@ -81,6 +86,8 @@ type BillingSnapshot struct {
 	ExprVersion               int            `json:"expr_version"`
 	TaskUsageBilling          bool           `json:"task_usage_billing,omitempty"`
 	UsageFacts                map[string]any `json:"usage_facts,omitempty"`
+	RequestNow                time.Time      `json:"request_now,omitempty"`
+	PeakSchedule              *PeakSchedule  `json:"peak_schedule,omitempty"`
 }
 
 // TieredResult holds everything needed after running tiered settlement.

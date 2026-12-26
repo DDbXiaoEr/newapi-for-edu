@@ -46,18 +46,23 @@ const PROBE_LABELS = {
   p: 'Billable input tokens',
   c: 'Billable output tokens',
   len: 'Full input length',
+  peak: 'Peak period',
 } as const
 
+type Probe = VisualComparison['probe'] | 'peak'
+
 export function BillingTimeProbeFields(props: {
-  probe: VisualComparison['probe']
+  probe: Probe
   timezone: string
   includeTokens?: boolean
+  includePeak?: boolean
   invalidTimezone?: boolean
-  onChange: (probe: VisualComparison['probe'], timezone: string) => void
+  onChange: (probe: Probe, timezone: string) => void
 }) {
   const { t } = useTranslation()
-  const probes: VisualComparison['probe'][] = [...TIME_FUNCS]
+  const probes: Probe[] = [...TIME_FUNCS]
   if (props.includeTokens) probes.push('len', 'p', 'c')
+  if (props.includePeak) probes.push('peak')
   const isTime = (TIME_FUNCS as readonly string[]).includes(props.probe)
   const zones = COMMON_TIMEZONES.map((zone) => ({
     value: zone.value,

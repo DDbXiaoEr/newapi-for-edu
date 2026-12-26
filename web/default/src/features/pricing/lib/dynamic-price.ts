@@ -37,6 +37,10 @@ import {
   type ParsedTier,
 } from './billing-expr'
 import { compileBillingExpression } from './billing-expression/parser'
+import {
+  getDefaultPeakSchedule,
+  resolvePeakScheduleForFallback,
+} from './billing-expression/peak-schedule'
 import { getDisplayGroupRatio } from './model-helpers'
 import { withPluginPricing } from './plugin-pricing'
 import {
@@ -504,7 +508,14 @@ export function getDynamicPricingSummary(
   ).billingExpr
   const timeTiers = isTaskUsage
     ? null
-    : getCurrentTimePricingTiers(baseExpression, options.now ?? new Date())
+    : getCurrentTimePricingTiers(
+        baseExpression,
+        options.now ?? new Date(),
+        resolvePeakScheduleForFallback(
+          getDefaultPeakSchedule(),
+          model.peak_fallback
+        )
+      )
   const summaryTiers = timeTiers ?? tiers
   const tier = isTaskUsage
     ? (summaryTiers.at(-1) ?? null)

@@ -88,10 +88,15 @@ func readIncomingBillingExprBody(c *gin.Context) ([]byte, error) {
 func cloneRequestInput(src billingexpr.RequestInput) billingexpr.RequestInput {
 	input := billingexpr.RequestInput{
 		Headers: cloneStringMap(src.Headers),
+		Now:     src.Now,
 	}
 	if src.ImageCount != nil {
 		count := *src.ImageCount
 		input.ImageCount = &count
+	}
+	if src.PeakSchedule != nil {
+		schedule := src.PeakSchedule.Clone()
+		input.PeakSchedule = &schedule
 	}
 	if len(src.Body) > 0 {
 		input.Body = append([]byte(nil), src.Body...)

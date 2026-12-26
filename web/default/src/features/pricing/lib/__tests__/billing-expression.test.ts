@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { createInstance } from 'i18next'
 import { assert, afterEach, describe, expect, test, vi } from 'vitest'
 
+import { getDynamicPricingSummary } from '@/features/pricing/lib/dynamic-price'
 import { getTieredBillingSummary } from '@/features/usage-logs/lib/format'
 import zh from '@/i18n/locales/zh.json'
 
@@ -30,6 +31,11 @@ import {
 import { formatBillingCondition } from '../billing-expression/condition-display'
 import { readTokenTierChain } from '../billing-expression/display'
 import { compileBillingExpression } from '../billing-expression/parser'
+import {
+  DEFAULT_PEAK_SCHEDULE,
+  resolvePeakScheduleForFallback,
+  setDefaultPeakSchedule,
+} from '../billing-expression/peak-schedule'
 import {
   evaluateBillingExpression,
   timeInBillingZone,
@@ -212,6 +218,137 @@ describe('local billing expression evaluation', () => {
     expect(
       formatBillingCondition(`!(${peakCondition})`, translations.t, 'zh')
     ).toBe('周一至周五 09:00至12:00或14:00至18:00以外的时段（Asia/Shanghai）')
+    expect(formatBillingCondition('peak()', translations.t, 'zh')).toBe(
+      '高峰时段'
+    )
+  })
+  test('evaluates peak() against the shared schedule and frozen request time', () => {
+    const expression =
+      'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'
+    const schedule = {
+      timezone: 'Asia/Shanghai',
+      periods: [
+        { days: [1, 2, 3, 4, 5], start: '09:00', end: '12:00' },
+        { days: [1, 2, 3, 4, 5], start: '14:00', end: '18:00' },
+      ],
+    }
+    const evaluate = (now: string) =>
+      evaluateBillingExpression(expression, {
+        tokens: { p: 1000, c: 100, len: 1000 },
+        now: new Date(now),
+        peakSchedule: schedule,
+      })
+    expect(evaluate('2026-09-07T09:00:00+08:00')).toMatchObject({
+      status: 'success',
+      matchedTier: 'peak',
+      cost: 3900,
+    })
+    expect(evaluate('2026-09-07T12:00:00+08:00')).toMatchObject({
+      status: 'success',
+      matchedTier: 'off_peak',
+      cost: 1950,
+    })
+    expect(evaluate('2026-09-12T10:00:00+08:00')).toMatchObject({
+      status: 'success',
+      matchedTier: 'off_peak',
+      cost: 1950,
+    })
+    const rule = evaluateBillingExpression(
+      'tier("base", p * 2) * (peak() ? 0.5 : 1)',
+      {
+        tokens: { p: 1000 },
+        now: new Date('2026-09-07T12:00:00+08:00'),
+        peakSchedule: schedule,
+      }
+    )
+    expect(rule).toMatchObject({ status: 'success', cost: 2000 })
+    if (rule.status === 'success') {
+      expect(rule.requestRules).toMatchObject([
+        { cond: 'peak()', multiplier: 0.5, matched: false },
+      ])
+    }
+  })
+  test('round-trips the shared peak condition through the visual document', () => {
+    const source =
+      'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'
+    const document = parseVisualBillingDocument(source)
+    assert(document && document.root.kind === 'branch')
+    expect(document.root.condition.kind).toBe('peak')
+    expect(serializeVisualBillingDocument(document)).toEqual({
+      ok: true,
+      source,
+    })
+  })
+  test('selects the current period for peak() pricing summaries', () => {
+    const expression =
+      'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'
+    const summary = getDynamicPricingSummary(
+      {
+        id: 1,
+        model_name: 'peak-model',
+        quota_type: 0,
+        model_ratio: 1,
+        completion_ratio: 1,
+        enable_groups: ['default'],
+        billing_mode: 'tiered_expr',
+        billing_expr: expression,
+      },
+      { tokenUnit: 'M', now: new Date('2026-09-07T10:00:00+08:00') }
+    )
+    expect(summary?.isTimePricing).toBe(true)
+    expect(summary?.tier?.label).toBe('peak')
+  })
+  test('uses the selected model price when peak/off-peak billing is disabled', () => {
+    const expression =
+      'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'
+    const disabled = { ...DEFAULT_PEAK_SCHEDULE, enabled: false }
+    const peakSchedule = resolvePeakScheduleForFallback(disabled, 'peak')
+    const offSchedule = resolvePeakScheduleForFallback(disabled, 'off_peak')
+    const context = {
+      tokens: { p: 1000, c: 100, len: 1000 },
+      now: new Date('2026-09-12T10:00:00+08:00'),
+    }
+    expect(
+      evaluateBillingExpression(expression, {
+        ...context,
+        peakSchedule,
+      })
+    ).toMatchObject({ status: 'success', matchedTier: 'peak', cost: 3900 })
+    expect(
+      evaluateBillingExpression(expression, {
+        ...context,
+        peakSchedule: offSchedule,
+      })
+    ).toMatchObject({ status: 'success', matchedTier: 'off_peak', cost: 1950 })
+
+    setDefaultPeakSchedule(disabled)
+    try {
+      const baseModel = {
+        id: 1,
+        model_name: 'peak-model',
+        quota_type: 0,
+        model_ratio: 1,
+        completion_ratio: 1,
+        enable_groups: ['default'],
+        billing_mode: 'tiered_expr' as const,
+        billing_expr: expression,
+      }
+      const options = {
+        tokenUnit: 'M' as const,
+        now: new Date('2026-09-12T10:00:00+08:00'),
+      }
+      expect(getDynamicPricingSummary(baseModel, options)?.tier?.label).toBe(
+        'off_peak'
+      )
+      expect(
+        getDynamicPricingSummary(
+          { ...baseModel, peak_fallback: 'peak' },
+          options
+        )?.tier?.label
+      ).toBe('peak')
+    } finally {
+      setDefaultPeakSchedule(DEFAULT_PEAK_SCHEDULE)
+    }
   })
   test.each([
     ['zhCN', 'weekday("UTC") == 1', '周一 (UTC)'],

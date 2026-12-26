@@ -40,6 +40,7 @@ const emptyModelDefaults = {
   BillingMode: '{}',
   BillingExpr: '{}',
   PluginBillingExpr: '{}',
+  PeakFallback: '{}',
 }
 
 const defaultGroupSettings: GroupFormValues = {
@@ -92,8 +93,7 @@ export function GroupSettingsPanel() {
           settings['group_ratio_setting.group_special_usable_group'],
         GroupMaxUserTokens:
           settings['group_ratio_setting.group_max_user_tokens'],
-        GroupMonthlyQuota:
-          settings['group_ratio_setting.group_monthly_quota'],
+        GroupMonthlyQuota: settings['group_ratio_setting.group_monthly_quota'],
       }}
       toolPricesDefault='{}'
       visibleTabs={['groups']}

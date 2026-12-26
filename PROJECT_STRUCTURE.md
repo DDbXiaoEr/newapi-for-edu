@@ -539,6 +539,8 @@ newapi_2_-edu/
 │   │   ├── compile_usage_test.go
 │   │   ├── expr.md
 │   │   ├── fixed.go
+│   │   ├── peak_schedule.go
+│   │   ├── peak_schedule_test.go
 │   │   ├── round.go
 │   │   ├── run.go
 │   │   ├── settle.go
@@ -1276,6 +1278,8 @@ newapi_2_-edu/
 │   ├── billing_setting/
 │   │   ├── builtin_billing.go
 │   │   ├── builtin_billing_test.go
+│   │   ├── peak_schedule.go
+│   │   ├── peak_schedule_test.go
 │   │   ├── tiered_billing.go
 │   │   ├── tiered_billing_test.go
 │   ├── config/
@@ -2287,6 +2291,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   │   ├── condition-display.ts
 │   │   │   │   │   │   │   ├── display.ts
 │   │   │   │   │   │   │   ├── parser.ts
+│   │   │   │   │   │   │   ├── peak-schedule.ts
 │   │   │   │   │   │   │   ├── runtime.ts
 │   │   │   │   │   │   │   ├── structure.ts
 │   │   │   │   │   │   │   ├── types.ts
@@ -2515,8 +2520,10 @@ newapi_2_-edu/
 │   │   │   │   │   ├── billing/
 │   │   │   │   │   │   ├── __tests__/
 │   │   │   │   │   │   │   ├── group-channel-binding.test.tsx
+│   │   │   │   │   │   │   ├── peak-schedule.test.tsx
 │   │   │   │   │   │   ├── group-channel-binding-section.tsx
 │   │   │   │   │   │   ├── index.tsx
+│   │   │   │   │   │   ├── peak-schedule-section.tsx
 │   │   │   │   │   │   ├── section-registry.tsx
 │   │   │   │   │   ├── components/
 │   │   │   │   │   │   ├── form-dirty-indicator.tsx

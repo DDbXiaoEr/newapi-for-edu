@@ -242,6 +242,32 @@ function ConditionActions(props: ConditionProps & { group: boolean }) {
 function ConditionFields(props: ConditionProps) {
   const { t } = useTranslation()
   const node = props.node
+  if (node.kind === 'peak') {
+    return (
+      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+        <BillingTimeProbeFields
+          includeTokens
+          includePeak
+          probe='peak'
+          timezone=''
+          onChange={(probe, timezone) => {
+            if (probe === 'peak') return
+            props.onChange({
+              id: visualNodeId(),
+              kind: 'comparison',
+              probe,
+              timezone: timezone || 'Asia/Shanghai',
+              operator: '>=',
+              value: '',
+            })
+          }}
+        />
+        <span className='text-muted-foreground text-xs'>
+          {t('Matches the shared peak schedule outside this expression.')}
+        </span>
+      </div>
+    )
+  }
   const range = conditionRange(node)
   const comparison = node.kind === 'comparison' ? node : range?.[0]
   if (!comparison) return null
@@ -252,13 +278,16 @@ function ConditionFields(props: ConditionProps) {
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
         <BillingTimeProbeFields
           includeTokens
+          includePeak
           probe={comparison.probe}
           timezone={comparison.timezone}
           invalidTimezone={errors.some(
             (issue) => issue.message === 'Choose a valid IANA timezone.'
           )}
           onChange={(probe, timezone) => {
-            if (node.kind === 'comparison') {
+            if (probe === 'peak') {
+              props.onChange({ id: visualNodeId(), kind: 'peak' })
+            } else if (node.kind === 'comparison') {
               props.onChange({ ...node, probe, timezone })
             } else if (range && (node.kind === 'all' || node.kind === 'any')) {
               props.onChange({
@@ -352,7 +381,8 @@ export function VisualConditionTree(props: ConditionProps) {
   const { t } = useTranslation()
   const node = props.node
   const range = conditionRange(node)
-  const group = node.kind !== 'comparison' && !props.implicitRange
+  const group =
+    node.kind !== 'comparison' && node.kind !== 'peak' && !props.implicitRange
   if (!group) {
     return (
       <div

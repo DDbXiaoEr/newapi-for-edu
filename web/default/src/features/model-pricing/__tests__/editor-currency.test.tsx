@@ -145,6 +145,30 @@ async function commit(
   return result as ModelRatioData | null
 }
 
+it('selects which peak or off-peak price is used when peak billing is disabled', async () => {
+  const expression =
+    'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'
+  const editor = renderEditor({
+    name: 'peak-model',
+    billingMode: 'tiered_expr',
+    billingExpr: expression,
+    peakFallback: 'off_peak',
+  })
+  const fallback = screen.getByRole('combobox', {
+    name: 'Price used when peak/off-peak billing is disabled',
+  })
+  expect(fallback).toHaveTextContent('Off-peak price')
+  await userEvent.setup().click(fallback)
+  await userEvent
+    .setup()
+    .click(await screen.findByRole('option', { name: 'Peak price' }))
+  await waitFor(() => expect(editor.dirty).toHaveBeenLastCalledWith(true))
+  expect(await commit(editor.ref)).toMatchObject({
+    billingExpr: expression,
+    peakFallback: 'peak',
+  })
+})
+
 it('previews legacy conversion in the selected currency and applies only after confirmation', async () => {
   const expression = 'tier("base", p * 2 + c * 4 + cr * 0)'
   const effective = {

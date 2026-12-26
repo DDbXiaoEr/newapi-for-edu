@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -393,6 +394,15 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	if err != nil {
 		return hosttypes.PriceData{}, err
 	}
+	if requestInput.Now.IsZero() {
+		requestInput.Now = info.StartTime
+		if requestInput.Now.IsZero() {
+			requestInput.Now = time.Now()
+		}
+	}
+	if requestInput.PeakSchedule == nil {
+		requestInput.PeakSchedule = billing_setting.GetPeakSchedulePointerForModel(billingModelName)
+	}
 	if usedVars["image_count"] {
 		requestInput, err = ResolveImageBillingRequestInput(c, info, requestInput)
 		if err != nil {
@@ -446,6 +456,8 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		EstimatedFixedPrice:       trace.FixedPrice,
 		QuotaPerUnit:              common.QuotaPerUnit,
 		ExprVersion:               billingexpr.ExprVersion(exprStr),
+		RequestNow:                requestInput.Now,
+		PeakSchedule:              requestInput.PeakSchedule,
 	}
 	info.TieredBillingSnapshot = snapshot
 	info.BillingRequestInput = &requestInput

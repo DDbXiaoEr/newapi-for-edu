@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { DEFAULT_PEAK_SCHEDULE } from '@/features/pricing/lib/billing-expression/peak-schedule'
+
 import { SettingsPage } from '../components/settings-page'
 import type { BillingSettings } from '../types'
 import {
@@ -52,6 +54,8 @@ const defaultBillingSettings: BillingSettings = {
   'billing_setting.billing_mode': '{}',
   'billing_setting.billing_expr': '{}',
   'billing_setting.plugin_billing_expr': '{}',
+  'billing_setting.peak_schedule': JSON.stringify(DEFAULT_PEAK_SCHEDULE),
+  'billing_setting.peak_fallback': '{}',
   'tool_price_setting.prices': '{}',
   TopupGroupRatio: '',
   GroupRatio: '',

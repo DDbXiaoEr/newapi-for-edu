@@ -66,7 +66,8 @@ var ErrModelPricingConflict = errors.New("model pricing changed; reload before s
 var modelPricingOptionKeys = []string{
 	"AudioCompletionRatio", "AudioRatio", "CacheRatio", "CompletionRatio",
 	"CreateCacheRatio", "ImageRatio", "ModelPrice", "ModelRatio",
-	"billing_setting.billing_expr", "billing_setting.billing_mode", billing_setting.PluginBillingExprOption,
+	"billing_setting.billing_expr", "billing_setting.billing_mode",
+	billing_setting.PeakFallbackOption, billing_setting.PluginBillingExprOption,
 }
 
 var modelPricingMutationMu sync.Mutex
@@ -532,6 +533,13 @@ func validateModelPricing(name string, values, previous PricingValues) error {
 		if key == "billing_setting.billing_mode" {
 			if value != "ratio" && value != "tiered_expr" {
 				return errors.New("invalid billing mode")
+			}
+			continue
+		}
+		if key == billing_setting.PeakFallbackOption {
+			selection, ok := value.(string)
+			if !ok || (selection != billing_setting.PeakFallbackPeak && selection != billing_setting.PeakFallbackOffPeak) {
+				return errors.New("invalid peak fallback selection")
 			}
 			continue
 		}

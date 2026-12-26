@@ -67,6 +67,7 @@ type RequestSimulationProps = {
   usage?: BillingSimulationContext['usage']
   currency?: PricingCurrency
   usageSchema?: BillingUsageSchema
+  peakSchedule?: BillingSimulationContext['peakSchedule']
   mode: 'token' | 'task'
 }
 
@@ -174,6 +175,7 @@ export function RequestSimulation(props: RequestSimulationProps) {
       tokens: props.tokens,
       usage,
       now,
+      peakSchedule: props.peakSchedule,
       request: {
         body: requestBody,
         headers: requestHeaders as Record<string, string>,
@@ -189,6 +191,7 @@ export function RequestSimulation(props: RequestSimulationProps) {
     liveTime,
     props.expression,
     props.tokens,
+    props.peakSchedule,
     usage,
     props.usageSchema,
   ])

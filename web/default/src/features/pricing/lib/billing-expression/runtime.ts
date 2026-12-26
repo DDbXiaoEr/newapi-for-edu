@@ -18,6 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { compileBillingExpression } from './parser'
 import {
+  getDefaultPeakSchedule,
+  isPeakAt,
+  timeInBillingZone,
+} from './peak-schedule'
+import {
   BillingExpressionError,
   TIME_FUNCTIONS,
   expressionFailure,
@@ -28,6 +33,8 @@ import {
   type ExpressionNode,
   type TimeFunction,
 } from './types'
+
+export { timeInBillingZone } from './peak-schedule'
 
 type RuntimeValue = { value: unknown; integer?: boolean }
 
@@ -111,70 +118,6 @@ function billingString(value: unknown, depth = 0): string {
     }
   }
   return String(value)
-}
-
-export function timeInBillingZone(
-  now: Date,
-  zone: string
-): Record<TimeFunction, number> {
-  if (!Number.isFinite(now.getTime())) {
-    throw new BillingExpressionError({
-      code: 'type',
-      detail: 'simulation time',
-    })
-  }
-  const timezone = zone.trim() || 'UTC'
-  // Go's Local refers to the server's process zone, which the browser cannot know.
-  if (timezone === 'Local') {
-    throw new BillingExpressionError({
-      code: 'unsupported',
-      detail: 'server Local timezone',
-    })
-  }
-  let formatter: Intl.DateTimeFormat
-  try {
-    if (!/^[A-Z][A-Za-z0-9_+-]*(?:\/[A-Z][A-Za-z0-9_+-]*)*$/.test(timezone)) {
-      throw new RangeError('timezone')
-    }
-    formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      calendar: 'gregory',
-      numberingSystem: 'latn',
-      hourCycle: 'h23',
-      hour: 'numeric',
-      minute: 'numeric',
-      weekday: 'short',
-      month: 'numeric',
-      day: 'numeric',
-    })
-    const resolved = formatter.resolvedOptions().timeZone
-    if (
-      resolved.toLowerCase() === timezone.toLowerCase() &&
-      resolved !== timezone
-    ) {
-      throw new RangeError('timezone')
-    }
-  } catch {
-    return {
-      hour: now.getUTCHours(),
-      minute: now.getUTCMinutes(),
-      weekday: now.getUTCDay(),
-      month: now.getUTCMonth() + 1,
-      day: now.getUTCDate(),
-    }
-  }
-  const parts = Object.fromEntries(
-    formatter.formatToParts(now).map((part) => [part.type, part.value])
-  )
-  return {
-    hour: Number(parts.hour),
-    minute: Number(parts.minute),
-    weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(
-      parts.weekday
-    ),
-    month: Number(parts.month),
-    day: Number(parts.day),
-  }
 }
 
 class BillingRuntime {
@@ -500,6 +443,13 @@ class BillingRuntime {
         return { value: Math.floor(this.numeric(args[0]).value) }
       case 'ceil':
         return { value: Math.ceil(this.numeric(args[0]).value) }
+      case 'peak':
+        return {
+          value: isPeakAt(
+            this.now,
+            this.context.peakSchedule ?? getDefaultPeakSchedule()
+          ),
+        }
     }
     if (!(TIME_FUNCTIONS as readonly string[]).includes(node.name)) {
       throw new BillingExpressionError({
@@ -521,10 +471,13 @@ class BillingRuntime {
 export function evaluateBillingCondition(
   compiled: CompiledBillingExpression,
   node: ExpressionNode,
-  now: Date
+  now: Date,
+  peakSchedule?: import('./peak-schedule').BillingPeakSchedule
 ): boolean | null {
   try {
-    const result = new BillingRuntime(compiled, { now }).evaluate(node).value
+    const result = new BillingRuntime(compiled, { now, peakSchedule }).evaluate(
+      node
+    ).value
     return typeof result === 'boolean' ? result : null
   } catch {
     return null

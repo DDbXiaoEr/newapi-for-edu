@@ -240,6 +240,11 @@ const PRESET_GROUPS: PresetGroup[] = [
     group: 'Time-based',
     presets: [
       {
+        key: 'peak-offpeak',
+        label: 'Peak / off-peak pricing',
+        expr: 'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)',
+      },
+      {
         key: 'night-discount',
         label: 'Night discount (50%)',
         expr: 'tier("base", p * 3 + c * 15)',
@@ -324,11 +329,16 @@ function RawExprEditor({ exprString, onChange }: RawExprEditorProps) {
             <code>fixed(amount)</code>, <code>max</code>, <code>min</code>,{' '}
             <code>ceil</code>, <code>floor</code>, <code>abs</code>,{' '}
             <code>header(name)</code>, <code>param(path)</code>,{' '}
-            <code>has(source, text)</code>
+            <code>has(source, text)</code>, <code>peak()</code>
           </div>
           <div>
             {t(
               'Use tier(name, fixed(amount)) for a USD price per request. Group and request multipliers still apply.'
+            )}
+          </div>
+          <div>
+            {t(
+              'peak() matches the shared peak schedule configured in Billing settings; other times are off-peak.'
             )}
           </div>
         </AlertDescription>
@@ -718,9 +728,15 @@ type EstimatorProps = {
   currency: PricingCurrency
   effectiveExpr: string
   fullExpr: string
+  peakSchedule?: import('@/features/pricing/lib/billing-expression/peak-schedule').BillingPeakSchedule
 }
 
-function CostEstimator({ effectiveExpr, fullExpr, currency }: EstimatorProps) {
+function CostEstimator({
+  effectiveExpr,
+  fullExpr,
+  currency,
+  peakSchedule,
+}: EstimatorProps) {
   const { t } = useTranslation()
   const inputId = useId()
   const outputId = useId()
@@ -762,8 +778,17 @@ function CostEstimator({ effectiveExpr, fullExpr, currency }: EstimatorProps) {
       evalExprLocally(effectiveExpr, promptTokens, completionTokens, extras, {
         tokens,
         now: billingTime === undefined ? undefined : new Date(billingTime),
+        peakSchedule,
       }),
-    [effectiveExpr, promptTokens, completionTokens, extras, tokens, billingTime]
+    [
+      effectiveExpr,
+      promptTokens,
+      completionTokens,
+      extras,
+      tokens,
+      billingTime,
+      peakSchedule,
+    ]
   )
 
   return (
@@ -873,6 +898,7 @@ function CostEstimator({ effectiveExpr, fullExpr, currency }: EstimatorProps) {
         expression={fullExpr}
         tokens={tokens}
         currency={currency}
+        peakSchedule={peakSchedule}
         mode='token'
       />
     </div>
@@ -1039,6 +1065,7 @@ export type TieredPricingEditorProps = {
   modelName?: string
   billingExpr: string
   requestRuleExpr: string
+  peakSchedule?: import('@/features/pricing/lib/billing-expression/peak-schedule').BillingPeakSchedule
   onBillingExprChange: (next: string) => void
   onRequestRuleExprChange: (next: string) => void
 }
@@ -1056,6 +1083,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
   modelName,
   billingExpr: currentExpr,
   requestRuleExpr: currentRequestRuleExpr,
+  peakSchedule,
   onBillingExprChange,
   onRequestRuleExprChange,
 }: TieredPricingEditorProps) {
@@ -1306,6 +1334,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
             : combineBillingExpr(effectiveExpr, ruleExpr)
         }
         currency={currency}
+        peakSchedule={peakSchedule}
       />
     </div>
   )

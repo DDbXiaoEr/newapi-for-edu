@@ -247,11 +247,20 @@ export function isTimeCondition(node: ExpressionNode): boolean {
   const dependencies = expressionDependencies(node)
   return (
     dependencies.variables.size === 0 &&
-    [...dependencies.functions].some((name) =>
-      (TIME_FUNCTIONS as readonly string[]).includes(name)
+    [...dependencies.functions].some(
+      (name) =>
+        (TIME_FUNCTIONS as readonly string[]).includes(name) || name === 'peak'
     ) &&
     [...dependencies.functions].every((name) =>
-      [...TIME_FUNCTIONS, 'min', 'max', 'abs', 'ceil', 'floor'].includes(name)
+      [
+        ...TIME_FUNCTIONS,
+        'peak',
+        'min',
+        'max',
+        'abs',
+        'ceil',
+        'floor',
+      ].includes(name)
     )
   )
 }
@@ -295,7 +304,8 @@ function timeTierBranches(
 
 export function readTimeTokenPricing(
   source: string,
-  now?: Date
+  now?: Date,
+  peakSchedule?: import('./peak-schedule').BillingPeakSchedule
 ): { tiers: TimeTokenTier[]; currentTiers: TimeTokenTier[] } | null {
   const compiled = compileBillingExpression(source)
   if (compiled.status !== 'ready') return null
@@ -305,7 +315,8 @@ export function readTimeTokenPricing(
     ? tiers.filter((tier) =>
         tier.timeConditions.every(
           ({ condition, matches }) =>
-            evaluateBillingCondition(compiled, condition, now) === matches
+            evaluateBillingCondition(compiled, condition, now, peakSchedule) ===
+            matches
         )
       )
     : []

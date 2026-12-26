@@ -18,6 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 
+import {
+  parsePeakSchedule,
+  setDefaultPeakSchedule,
+} from '@/features/pricing/lib/billing-expression/peak-schedule'
 import { getStatus } from '@/lib/api'
 import { DEFAULT_SYSTEM_NAME, DEFAULT_LOGO } from '@/lib/constants'
 import {
@@ -137,6 +141,8 @@ async function fetchStatus(): Promise<StatusData | null> {
   if (status) {
     try {
       useSystemConfigStore.getState().setConfig(mapStatusDataToConfig(status))
+      const peakSchedule = parsePeakSchedule(status.peak_schedule)
+      if (peakSchedule) setDefaultPeakSchedule(peakSchedule)
     } catch (err) {
       if (import.meta.env.DEV) {
         // eslint-disable-next-line no-console

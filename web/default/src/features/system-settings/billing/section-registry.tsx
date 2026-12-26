@@ -26,6 +26,7 @@ import { RatioSettingsCard } from '../models/ratio-settings-card'
 import type { BillingSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 import { GroupChannelBindingSection } from './group-channel-binding-section'
+import { PeakScheduleSection } from './peak-schedule-section'
 
 const getModelDefaults = (settings: BillingSettings) => ({
   ModelPrice: settings.ModelPrice,
@@ -40,6 +41,7 @@ const getModelDefaults = (settings: BillingSettings) => ({
   BillingMode: settings['billing_setting.billing_mode'],
   BillingExpr: settings['billing_setting.billing_expr'],
   PluginBillingExpr: settings['billing_setting.plugin_billing_expr'],
+  PeakFallback: settings['billing_setting.peak_fallback'],
 })
 
 const emptyGroupDefaults = {
@@ -124,6 +126,15 @@ const BILLING_SECTIONS = [
     id: 'group-channel-binding',
     titleKey: 'Group Channel Binding',
     build: () => <GroupChannelBindingSection />,
+  },
+  {
+    id: 'peak-schedule',
+    titleKey: 'Peak / Off-peak Schedule',
+    build: (settings: BillingSettings) => (
+      <PeakScheduleSection
+        rawSchedule={settings['billing_setting.peak_schedule']}
+      />
+    ),
   },
   {
     id: 'payment',

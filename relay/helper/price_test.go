@@ -71,6 +71,46 @@ func TestModelPriceHelperTieredUsesPreloadedRequestInput(t *testing.T) {
 	require.Equal(t, common.QuotaPerUnit, info.TieredBillingSnapshot.QuotaPerUnit)
 }
 
+func TestModelPriceHelperTieredUsesPeakFallbackWhenDisabled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	saved := map[string]string{}
+	require.NoError(t, config.GlobalConfig.SaveToDB(func(key, value string) error {
+		saved[key] = value
+		return nil
+	}))
+	t.Cleanup(func() {
+		require.NoError(t, config.GlobalConfig.LoadFromDB(saved))
+	})
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		"billing_setting.billing_mode":    `{"peak-fallback-model":"tiered_expr"}`,
+		"billing_setting.billing_expr":    `{"peak-fallback-model":"peak() ? tier(\"peak\", p * 3 + c * 9) : tier(\"off_peak\", p * 1.5 + c * 4.5)"}`,
+		"billing_setting.peak_schedule":   `{"enabled":false,"timezone":"Asia/Shanghai","periods":[{"days":[1,2,3,4,5],"start":"09:00","end":"18:00"}]}`,
+		"billing_setting.peak_fallback":   `{"peak-fallback-model":"peak"}`,
+		"group_ratio_setting.group_ratio": `{"default":1}`,
+	}))
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	ctx.Set("group", "default")
+	info := &relaycommon.RelayInfo{
+		OriginModelName: "peak-fallback-model",
+		UserGroup:       "default",
+		UsingGroup:      "default",
+		BillingRequestInput: &billingexpr.RequestInput{
+			Body: []byte(`{}`),
+		},
+	}
+	priceData, err := ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+	require.NoError(t, err)
+	assert.Equal(t, 1500, priceData.QuotaToPreConsume)
+	require.NotNil(t, info.TieredBillingSnapshot)
+	assert.Equal(t, "peak", info.TieredBillingSnapshot.EstimatedTier)
+	actual, err := billingexpr.ComputeTieredQuotaWithRequest(info.TieredBillingSnapshot, billingexpr.TokenParams{P: 1000, C: 100, Len: 1000}, *info.BillingRequestInput)
+	require.NoError(t, err)
+	assert.Equal(t, "peak", actual.MatchedTier)
+	assert.Equal(t, 1950, actual.ActualQuotaAfterGroup)
+}
+
 func TestFixedPricePreConsumeAndRealtimeRejection(t *testing.T) {
 	saved := map[string]string{}
 	require.NoError(t, config.GlobalConfig.SaveToDB(func(key, value string) error {

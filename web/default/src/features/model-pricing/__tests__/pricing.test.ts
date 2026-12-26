@@ -135,6 +135,27 @@ describe('shared model pricing', () => {
     })
   })
 
+  it('persists the peak fallback selection with expression pricing', () => {
+    const draft = pricingFromDraft({
+      name: 'peak-model',
+      billingMode: 'tiered_expr',
+      billingExpr: 'peak() ? tier("peak", p * 3) : tier("off_peak", p * 1.5)',
+      peakFallback: 'peak',
+    })
+    expect(draft['billing_setting.peak_fallback']).toBe('peak')
+    expect(pricingRow('peak-model', draft)).toMatchObject({
+      billingMode: 'tiered_expr',
+      peakFallback: 'peak',
+    })
+    expect(
+      pricingFromDraft({
+        name: 'non-peak-model',
+        billingMode: 'tiered_expr',
+        billingExpr: 'tier("base", p * 2)',
+      })
+    ).not.toHaveProperty('billing_setting.peak_fallback')
+  })
+
   it('rejects invalid prices instead of silently coercing them', () => {
     for (const price of ['-1', 'NaN', 'Infinity', 'invalid']) {
       expect(() =>

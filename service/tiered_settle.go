@@ -251,6 +251,12 @@ func TryTieredSettle(relayInfo *relaycommon.RelayInfo, params billingexpr.TokenP
 	if relayInfo.BillingRequestInput != nil {
 		requestInput = *relayInfo.BillingRequestInput
 	}
+	if requestInput.Now.IsZero() {
+		requestInput.Now = snap.RequestNow
+	}
+	if requestInput.PeakSchedule == nil {
+		requestInput.PeakSchedule = snap.PeakSchedule
+	}
 	if relayInfo.BillingImageCount != nil {
 		requestInput.ImageCount = relayInfo.BillingImageCount
 	} else if snap.EstimatedImageCount != nil {

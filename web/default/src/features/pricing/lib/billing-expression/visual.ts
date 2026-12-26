@@ -33,8 +33,10 @@ export type VisualComparison = Origin & {
   operator: '<' | '<=' | '>' | '>=' | '==' | '!='
   value: string
 }
+export type VisualPeakCondition = Origin & { kind: 'peak' }
 export type VisualCondition =
   | VisualComparison
+  | VisualPeakCondition
   | (Origin & { kind: 'all'; children: VisualCondition[] })
   | (Origin & { kind: 'any'; children: VisualCondition[] })
   | (Origin & { kind: 'not'; child: VisualCondition })
@@ -93,6 +95,9 @@ export function createEmptyVisualCondition(): VisualComparison {
 
 function readVisualCondition(node: ExpressionNode): VisualCondition | null {
   const identity = { id: `condition-${node.start}-${node.end}`, origin: node }
+  if (node.kind === 'call' && node.name === 'peak' && node.args.length === 0) {
+    return { ...identity, kind: 'peak' }
+  }
   if (node.kind === 'unary' && node.operator === '!') {
     const child = readVisualCondition(node.operand)
     return child ? { ...identity, kind: 'not', child } : null
@@ -259,6 +264,12 @@ function writeVisualCondition(
   source: string,
   issues: VisualBillingIssue[]
 ): string {
+  if (node.kind === 'peak') {
+    if (node.origin?.kind === 'call' && node.origin.name === 'peak') {
+      return source.slice(node.origin.start, node.origin.end)
+    }
+    return 'peak()'
+  }
   if (node.kind === 'not') {
     const child = writeVisualCondition(node.child, source, issues)
     if (

@@ -328,10 +328,13 @@ export function parseTiersFromExpr(exprStr: string): ParsedTier[] {
 /** Current-time selection is exclusively for summaries; detail and log callers retain all rows. */
 export function getCurrentTimePricingTiers(
   exprStr: string,
-  now: Date
+  now: Date,
+  peakSchedule?: import('./billing-expression/peak-schedule').BillingPeakSchedule
 ): ParsedTier[] | null {
   return (
-    readTimeTokenPricing(exprStr, now)?.currentTiers.map(mapTokenTier) ?? null
+    readTimeTokenPricing(exprStr, now, peakSchedule)?.currentTiers.map(
+      mapTokenTier
+    ) ?? null
   )
 }
 

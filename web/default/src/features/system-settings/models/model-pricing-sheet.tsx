@@ -53,6 +53,14 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Sheet,
   SheetContent,
@@ -80,6 +88,11 @@ import {
 import { PricingCurrencySelector } from '@/features/model-pricing/pricing-currency-selector'
 import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
 import { combineBillingExpr } from '@/features/pricing/lib/billing-expr'
+import { compileBillingExpression } from '@/features/pricing/lib/billing-expression/parser'
+import {
+  getDefaultPeakSchedule,
+  resolvePeakScheduleForFallback,
+} from '@/features/pricing/lib/billing-expression/peak-schedule'
 import { pluginExpressionsEqual } from '@/features/pricing/lib/plugin-pricing'
 import {
   createDefaultTaskVisualConfig,
@@ -238,6 +251,7 @@ export const ModelPricingEditorPanel = forwardRef<
     meta: { errorToast: false },
   })
   const [requestRuleExpr, setRequestRuleExpr] = useState('')
+  const [peakFallback, setPeakFallback] = useState('')
   const [pluginExpressions, setPluginExpressions] = useState<
     Record<string, string>
   >({})
@@ -356,6 +370,21 @@ export const ModelPricingEditorPanel = forwardRef<
     (!billingExpr || billingExpr === DEFAULT_TOKEN_BILLING_EXPR)
       ? defaultTaskBillingExpr
       : billingExpr
+  const usesPeakExpression = useMemo(() => {
+    const compiled = compileBillingExpression(
+      combineBillingExpr(resolvedBillingExpr, requestRuleExpr)
+    )
+    return compiled.status === 'ready' && compiled.functions.has('peak')
+  }, [resolvedBillingExpr, requestRuleExpr])
+  const effectivePeakFallback = peakFallback === 'peak' ? 'peak' : 'off_peak'
+  const editorPeakSchedule = useMemo(
+    () =>
+      resolvePeakScheduleForFallback(
+        getDefaultPeakSchedule(),
+        effectivePeakFallback
+      ),
+    [effectivePeakFallback]
+  )
 
   useEffect(() => {
     conversionGeneration.current += 1
@@ -381,6 +410,7 @@ export const ModelPricingEditorPanel = forwardRef<
       setPricingMode(initialPricingMode)
       setBillingExpr(initialBillingExpr)
       setRequestRuleExpr(editData.requestRuleExpr || '')
+      setPeakFallback(editData.peakFallback || '')
     } else {
       form.reset({
         name: '',
@@ -396,6 +426,7 @@ export const ModelPricingEditorPanel = forwardRef<
       setPricingMode('tiered_expr')
       setBillingExpr(DEFAULT_TOKEN_BILLING_EXPR)
       setRequestRuleExpr('')
+      setPeakFallback('')
     }
 
     setPromptPrice(nextLaneState.promptPrice)
@@ -424,6 +455,7 @@ export const ModelPricingEditorPanel = forwardRef<
         pricingMode !== initialPricingMode ||
         billingExpr !== initialBillingExpr ||
         requestRuleExpr !== (editData?.requestRuleExpr ?? '') ||
+        peakFallback !== (editData?.peakFallback ?? '') ||
         !pluginExpressionsEqual(pluginExpressions, editData?.pluginBillingExpr)
     )
   }, [
@@ -432,6 +464,7 @@ export const ModelPricingEditorPanel = forwardRef<
     pricingMode,
     billingExpr,
     requestRuleExpr,
+    peakFallback,
     editData,
     initialPricingMode,
     initialBillingExpr,
@@ -709,6 +742,9 @@ export const ModelPricingEditorPanel = forwardRef<
       if (pricingMode === 'tiered_expr') {
         data.billingExpr = resolvedBillingExpr
         data.requestRuleExpr = requestRuleExpr
+        if (usesPeakExpression) {
+          data.peakFallback = effectivePeakFallback
+        }
       }
 
       return data
@@ -717,6 +753,8 @@ export const ModelPricingEditorPanel = forwardRef<
       pricingMode,
       requestRuleExpr,
       resolvedBillingExpr,
+      usesPeakExpression,
+      effectivePeakFallback,
       pluginExpressions,
       editData,
       pluginVariants,
@@ -861,6 +899,7 @@ export const ModelPricingEditorPanel = forwardRef<
         modelName={watchedValues.name}
         billingExpr={billingExpr}
         requestRuleExpr={requestRuleExpr}
+        peakSchedule={editorPeakSchedule}
         onBillingExprChange={setBillingExpr}
         onRequestRuleExprChange={setRequestRuleExpr}
       />
@@ -1177,6 +1216,51 @@ export const ModelPricingEditorPanel = forwardRef<
                     <TabsContent value='tiered_expr' className='pt-0'>
                       <FieldGroup className='gap-5'>
                         {expressionEditor}
+                        {usesPeakExpression && (
+                          <div className='space-y-2 rounded-xl border p-3'>
+                            <Label htmlFor='model-peak-fallback'>
+                              {t(
+                                'Price used when peak/off-peak billing is disabled'
+                              )}
+                            </Label>
+                            <Select
+                              items={[
+                                {
+                                  value: 'off_peak',
+                                  label: t('Off-peak price'),
+                                },
+                                { value: 'peak', label: t('Peak price') },
+                              ]}
+                              value={effectivePeakFallback}
+                              onValueChange={(value) =>
+                                value && setPeakFallback(value)
+                              }
+                            >
+                              <SelectTrigger
+                                id='model-peak-fallback'
+                                aria-label={t(
+                                  'Price used when peak/off-peak billing is disabled'
+                                )}
+                                className='w-full sm:w-56'
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value='off_peak'>
+                                  {t('Off-peak price')}
+                                </SelectItem>
+                                <SelectItem value='peak'>
+                                  {t('Peak price')}
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <p className='text-muted-foreground text-xs'>
+                              {t(
+                                'When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.'
+                              )}
+                            </p>
+                          </div>
+                        )}
                       </FieldGroup>
                     </TabsContent>
                   </Tabs>

@@ -135,6 +135,9 @@ function describeBillingCondition(
   t: Translate,
   locale: string
 ): Description | null {
+  if (node.kind === 'call' && node.name === 'peak' && node.args.length === 0) {
+    return { text: t('Peak period'), kind: 'combined', timezone: '' }
+  }
   if (node.kind === 'unary' && node.operator === '!') {
     const description = describeBillingCondition(node.operand, t, locale)
     if (!description) return null

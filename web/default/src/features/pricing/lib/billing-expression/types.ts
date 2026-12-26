@@ -53,6 +53,7 @@ export const BILLING_FUNCTIONS: Readonly<Record<string, number>> = {
   weekday: 1,
   month: 1,
   day: 1,
+  peak: 0,
   min: 2,
   max: 2,
   abs: 1,
@@ -133,6 +134,7 @@ export type BillingSimulationContext = {
   request?: { body?: unknown; headers?: Record<string, string> }
   usage?: Record<string, unknown>
   now?: Date
+  peakSchedule?: import('./peak-schedule').BillingPeakSchedule
 }
 export type BillingEvaluationResult =
   | ExpressionFailure

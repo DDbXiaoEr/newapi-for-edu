@@ -95,6 +95,7 @@ type ModelRatioVisualEditorProps = {
   savedBillingMode: string
   savedBillingExpr: string
   savedPluginBillingExpr?: string
+  savedPeakFallback?: string
   modelPrice: string
   modelRatio: string
   cacheRatio: string
@@ -106,6 +107,7 @@ type ModelRatioVisualEditorProps = {
   billingMode: string
   billingExpr: string
   pluginBillingExpr?: string
+  peakFallback?: string
   candidateModelNames?: string[]
   candidateModelsLoading?: boolean
   filterMode?: 'all' | 'unset'
@@ -139,6 +141,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     savedBillingMode,
     savedBillingExpr,
     savedPluginBillingExpr = '{}',
+    savedPeakFallback = '{}',
     modelPrice,
     modelRatio,
     cacheRatio,
@@ -150,6 +153,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
     billingMode,
     billingExpr,
     pluginBillingExpr = '{}',
+    peakFallback = '{}',
     candidateModelNames,
     candidateModelsLoading,
     filterMode = 'all',
@@ -262,6 +266,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         BillingMode: savedBillingMode,
         BillingExpr: savedBillingExpr,
         PluginBillingExpr: savedPluginBillingExpr,
+        PeakFallback: savedPeakFallback,
       }),
     [
       savedModelPrice,
@@ -275,6 +280,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       savedBillingMode,
       savedBillingExpr,
       savedPluginBillingExpr,
+      savedPeakFallback,
     ]
   )
   const draftOptions = useMemo(
@@ -291,6 +297,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         BillingMode: billingMode,
         BillingExpr: billingExpr,
         PluginBillingExpr: pluginBillingExpr,
+        PeakFallback: peakFallback,
       }),
     [
       modelPrice,
@@ -304,6 +311,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       billingMode,
       billingExpr,
       pluginBillingExpr,
+      peakFallback,
     ]
   )
 
@@ -424,6 +432,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         audioCompletionRatio: editableModel.audioCompletionRatio,
         billingMode: editBillingMode,
         billingExpr: editableModel.billingExpr,
+        peakFallback: editableModel.peakFallback,
         pluginBillingExpr: editableModel.pluginBillingExpr,
         requestRuleExpr: editableModel.requestRuleExpr,
       })
@@ -509,6 +518,10 @@ const ModelRatioVisualEditorComponent = forwardRef<
         billingExpr,
         { fallback: {}, silent: true }
       )
+      const peakFallbackMap = safeJsonParse<Record<string, string>>(
+        peakFallback,
+        { fallback: {}, silent: true }
+      )
 
       delete priceMap[name]
       delete ratioMap[name]
@@ -520,6 +533,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       delete audioCompletionMap[name]
       delete billingModeMap[name]
       delete billingExprMap[name]
+      delete peakFallbackMap[name]
       const pluginExprMap = safeJsonParse<Record<string, string>>(
         pluginBillingExpr,
         { fallback: {} }
@@ -553,6 +567,10 @@ const ModelRatioVisualEditorComponent = forwardRef<
         'billing_setting.billing_expr',
         JSON.stringify(billingExprMap, null, 2)
       )
+      onChange(
+        'billing_setting.peak_fallback',
+        JSON.stringify(peakFallbackMap, null, 2)
+      )
 
       if (editingModelNameRef.current === name) closeEditor()
     },
@@ -568,9 +586,9 @@ const ModelRatioVisualEditorComponent = forwardRef<
       audioCompletionRatio,
       billingMode,
       billingExpr,
+      peakFallback,
       pluginBillingExpr,
       onChange,
-      editData,
     ]
   )
 
@@ -995,6 +1013,7 @@ export const ModelRatioVisualEditor = memo(
       prevProps.savedBillingMode === nextProps.savedBillingMode &&
       prevProps.savedBillingExpr === nextProps.savedBillingExpr &&
       prevProps.savedPluginBillingExpr === nextProps.savedPluginBillingExpr &&
+      prevProps.savedPeakFallback === nextProps.savedPeakFallback &&
       prevProps.modelPrice === nextProps.modelPrice &&
       prevProps.modelRatio === nextProps.modelRatio &&
       prevProps.cacheRatio === nextProps.cacheRatio &&
@@ -1006,6 +1025,7 @@ export const ModelRatioVisualEditor = memo(
       prevProps.billingMode === nextProps.billingMode &&
       prevProps.billingExpr === nextProps.billingExpr &&
       prevProps.pluginBillingExpr === nextProps.pluginBillingExpr &&
+      prevProps.peakFallback === nextProps.peakFallback &&
       prevProps.candidateModelNames === nextProps.candidateModelNames &&
       prevProps.candidateModelsLoading === nextProps.candidateModelsLoading &&
       prevProps.filterMode === nextProps.filterMode &&

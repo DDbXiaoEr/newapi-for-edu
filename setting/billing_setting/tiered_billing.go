@@ -6,6 +6,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
@@ -23,22 +24,31 @@ const (
 	BillingModeField        = "billing_mode"
 	BillingExprField        = "billing_expr"
 	PluginBillingExprOption = "billing_setting.plugin_billing_expr"
+	PeakScheduleOption      = "billing_setting.peak_schedule"
+	PeakFallbackOption      = "billing_setting.peak_fallback"
+	PeakFallbackPeak        = "peak"
+	PeakFallbackOffPeak     = "off_peak"
 	maxTaskExprSmokeTests   = 64
 )
 
 // BillingSetting is managed by config.GlobalConfig.Register.
 // DB keys: billing_setting.billing_mode, billing_setting.billing_expr,
-// billing_setting.plugin_billing_expr
+// billing_setting.plugin_billing_expr, billing_setting.peak_schedule,
+// billing_setting.peak_fallback
 type BillingSetting struct {
-	BillingMode       map[string]string `json:"billing_mode"`
-	BillingExpr       map[string]string `json:"billing_expr"`
-	PluginBillingExpr map[string]string `json:"plugin_billing_expr"`
+	BillingMode       map[string]string        `json:"billing_mode"`
+	BillingExpr       map[string]string        `json:"billing_expr"`
+	PluginBillingExpr map[string]string        `json:"plugin_billing_expr"`
+	PeakSchedule      billingexpr.PeakSchedule `json:"peak_schedule"`
+	PeakFallback      map[string]string        `json:"peak_fallback"`
 }
 
 var billingSetting = BillingSetting{
 	BillingMode:       make(map[string]string),
 	BillingExpr:       make(map[string]string),
 	PluginBillingExpr: make(map[string]string),
+	PeakSchedule:      billingexpr.DefaultPeakSchedule(),
+	PeakFallback:      make(map[string]string),
 }
 
 func init() {
@@ -355,6 +365,7 @@ func usageSmokeCombinationCount(dimensions []usageSmokeDimension, stopAfter int)
 }
 
 func billingExprSmokeRequests() []billingexpr.RequestInput {
+	peakSchedule := billingexpr.DefaultPeakSchedule()
 	return []billingexpr.RequestInput{
 		{},
 		{
@@ -362,6 +373,10 @@ func billingExprSmokeRequests() []billingexpr.RequestInput {
 				"anthropic-beta": "fast-mode-2026-02-01",
 			},
 			Body: []byte(`{"service_tier":"fast","stream_options":{"include_usage":true},"messages":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]}`),
+		},
+		{
+			Now:          time.Date(2026, 9, 7, 10, 0, 0, 0, time.FixedZone("CST", 8*3600)),
+			PeakSchedule: &peakSchedule,
 		},
 	}
 }

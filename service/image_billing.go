@@ -32,6 +32,12 @@ func PrepareImageBillingForRequest(c *gin.Context, info *relaycommon.RelayInfo, 
 		if info.BillingRequestInput != nil {
 			request = *info.BillingRequestInput
 		}
+		if request.Now.IsZero() {
+			request.Now = snap.RequestNow
+		}
+		if request.PeakSchedule == nil {
+			request.PeakSchedule = snap.PeakSchedule
+		}
 		request.ImageCount = &count
 		cost, trace, runErr := billingexpr.RunExprByHashWithRequest(snap.ExprString, snap.ExprHash, billingexpr.TokenParams{
 			P: float64(snap.EstimatedPromptTokens), C: float64(snap.EstimatedCompletionTokens), Len: float64(snap.EstimatedPromptTokens),

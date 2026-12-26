@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/setting"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/performance_setting"
@@ -338,6 +339,9 @@ func validateOptionValue(key string, value string) error {
 	}
 	if key == "AboutContentType" {
 		return validateAboutContentType(value)
+	}
+	if key == billing_setting.PeakScheduleOption {
+		return billing_setting.ValidatePeakScheduleJSON(value)
 	}
 	return nil
 }

@@ -79,6 +79,7 @@ export type ModelRatioData = {
   audioCompletionRatio?: string
   billingMode?: PricingMode
   billingExpr?: string
+  peakFallback?: string
   requestRuleExpr?: string
 }
 

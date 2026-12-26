@@ -33,6 +33,7 @@ export type ModelPricingSnapshotInput = {
   audioCompletionRatio: string
   billingMode: string
   billingExpr: string
+  peakFallback?: string
   pluginBillingExpr?: string
 }
 
@@ -49,6 +50,7 @@ export type ModelPricingSnapshot = {
   audioCompletionRatio?: string
   billingMode?: string
   billingExpr?: string
+  peakFallback?: string
   requestRuleExpr?: string
   hasConflict: boolean
 }
@@ -158,6 +160,7 @@ export const buildModelSnapshots = ({
   audioCompletionRatio,
   billingMode,
   billingExpr,
+  peakFallback = '{}',
   pluginBillingExpr = '{}',
 }: ModelPricingSnapshotInput): ModelPricingSnapshot[] => {
   const priceMap = safeJsonParse<Record<string, number>>(modelPrice, {
@@ -200,6 +203,10 @@ export const buildModelSnapshots = ({
     fallback: {},
     context: 'billing expression',
   })
+  const peakFallbackMap = safeJsonParse<Record<string, string>>(peakFallback, {
+    fallback: {},
+    context: 'peak fallback',
+  })
 
   const pluginExprMap = safeJsonParse<Record<string, string>>(
     pluginBillingExpr,
@@ -227,6 +234,7 @@ export const buildModelSnapshots = ({
     ...Object.keys(audioCompletionMap),
     ...Object.keys(billingModeMap),
     ...Object.keys(billingExprMap),
+    ...Object.keys(peakFallbackMap),
   ])
 
   return [...modelNames].map((name) => {
@@ -249,6 +257,7 @@ export const buildModelSnapshots = ({
         pluginBillingExpr: pluginExpressionsByModel.get(name),
         billingMode: 'tiered_expr',
         billingExpr: pureExpr,
+        peakFallback: peakFallbackMap[name] || '',
         requestRuleExpr,
         price,
         ratio,
@@ -300,6 +309,7 @@ export const getSnapshotSignature = (snapshot?: ModelPricingSnapshot) => {
     audioCompletionRatio: snapshot.audioCompletionRatio || '',
     billingMode: snapshot.billingMode || 'per-token',
     billingExpr: snapshot.billingExpr || '',
+    peakFallback: snapshot.peakFallback || '',
     requestRuleExpr: snapshot.requestRuleExpr || '',
     pluginBillingExpr: Object.entries(snapshot.pluginBillingExpr ?? {}).sort(
       ([a], [b]) => a.localeCompare(b)

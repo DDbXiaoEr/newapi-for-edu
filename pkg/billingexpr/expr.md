@@ -177,6 +177,7 @@ OpenAI 已于 2026-05-12 下线 DALL·E 2/3；其校验、默认值和倍率保�
 | `weekday` | `weekday(tz) → int` | Day of week (0=Sunday, 6=Saturday) |
 | `month` | `month(tz) → int` | Month (1-12) |
 | `day` | `day(tz) → int` | Day of month (1-31) |
+| `peak` | `peak() → bool` | Whether the request time is in the shared admin peak schedule |
 | `max` | `max(a, b) → float64` | Math max |
 | `min` | `min(a, b) → float64` | Math min |
 | `abs` | `abs(x) → float64` | Absolute value |
@@ -204,7 +205,23 @@ tier("base", p * 2 + c * 8 + img * 2.5)
 
 # Multimodal with audio
 tier("base", p * 0.43 + c * 3.06 + img * 0.78 + ai * 3.81 + ao * 15.11)
+
+# Peak / off-peak pricing using the shared admin schedule
+peak() ? tier("peak", p * 0.3 + cr * 0.006 + c * 1.2) : tier("off_peak", p * 0.15 + cr * 0.003 + c * 0.6)
 ```
+
+### Shared Peak Schedule
+
+Administrators configure one weekly peak schedule in Billing settings (`billing_setting.peak_schedule`:
+`enabled` master switch, timezone, weekday numbers 0=Sunday..6=Saturday, and HH:MM start/end ranges; ranges
+may cross midnight and use the start day; `24:00` is a valid end). Times outside every configured period
+are off-peak. `peak()` reads this schedule; it returns false when no periods are configured. When the master
+switch is disabled, each model uses the price selected in its model pricing settings
+(`billing_setting.peak_fallback`: `peak` or `off_peak`, default `off_peak`). The effective schedule is
+frozen together with the request clock (`RequestInput.Now`) in the billing snapshot so pre-consume and
+settlement always agree. Request-rule tracing recognizes `peak()` like the other time probes. The visual
+editor exposes a "Peak period" condition and a peak/off-peak preset; model pricing shows the fallback price
+selector for expressions that use `peak()`.
 
 ### Fixed Request Prices
 

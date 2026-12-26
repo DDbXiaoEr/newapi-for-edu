@@ -80,6 +80,7 @@ type ModelFormValues = {
   BillingMode: string
   BillingExpr: string
   PluginBillingExpr: string
+  PeakFallback: string
 }
 
 type ModelRatioFormProps = {
@@ -301,6 +302,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
       BillingMode: formatJsonForTextarea(savedValues.BillingMode),
       BillingExpr: formatJsonForTextarea(savedValues.BillingExpr),
       PluginBillingExpr: formatJsonForTextarea(savedValues.PluginBillingExpr),
+      PeakFallback: formatJsonForTextarea(savedValues.PeakFallback),
     })
   }, [form, savedValues])
 
@@ -448,6 +450,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               savedBillingMode={savedValues.BillingMode}
               savedBillingExpr={savedValues.BillingExpr}
               savedPluginBillingExpr={savedValues.PluginBillingExpr}
+              savedPeakFallback={savedValues.PeakFallback}
               modelPrice={form.watch('ModelPrice')}
               modelRatio={form.watch('ModelRatio')}
               cacheRatio={form.watch('CacheRatio')}
@@ -459,6 +462,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               billingMode={form.watch('BillingMode')}
               billingExpr={form.watch('BillingExpr')}
               pluginBillingExpr={form.watch('PluginBillingExpr')}
+              peakFallback={form.watch('PeakFallback')}
               candidateModelNames={
                 isUnsetVariant ? enabledModelsQuery.data?.data : undefined
               }
@@ -474,6 +478,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   'billing_setting.billing_mode': 'BillingMode',
                   'billing_setting.billing_expr': 'BillingExpr',
                   'billing_setting.plugin_billing_expr': 'PluginBillingExpr',
+                  'billing_setting.peak_fallback': 'PeakFallback',
                 }
                 const formField =
                   fieldMap[field] || (field as keyof ModelFormValues)

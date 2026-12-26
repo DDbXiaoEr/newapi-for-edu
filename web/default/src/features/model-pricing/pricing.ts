@@ -45,6 +45,7 @@ export const PRICING_KEYS = [
   'AudioCompletionRatio',
   'billing_setting.billing_mode',
   'billing_setting.billing_expr',
+  'billing_setting.peak_fallback',
   'billing_setting.plugin_billing_expr',
 ] as const
 export type PricingKey = (typeof PRICING_KEYS)[number]
@@ -123,6 +124,10 @@ export function modelPricingDisplay(
       typeof values['billing_setting.billing_expr'] === 'string'
         ? values['billing_setting.billing_expr']
         : undefined,
+    peak_fallback:
+      typeof values['billing_setting.peak_fallback'] === 'string'
+        ? values['billing_setting.peak_fallback']
+        : undefined,
     billing_usage_schema: usesTaskModelPricing(
       pricingRow(entry.model_name, values),
       entry.usage_schema,
@@ -157,6 +162,9 @@ export function pricingOptions(
       if (key === 'billing_setting.billing_expr') {
         value = values.BillingExpr ?? value
       }
+      if (key === 'billing_setting.peak_fallback') {
+        value = values.PeakFallback ?? value
+      }
       if (key === 'billing_setting.plugin_billing_expr') {
         value = values.PluginBillingExpr ?? value
       }
@@ -177,6 +185,7 @@ export function pricingRows(options: PricingOptions): ModelPricingSnapshot[] {
     audioCompletionRatio: options.AudioCompletionRatio,
     billingMode: options['billing_setting.billing_mode'],
     billingExpr: options['billing_setting.billing_expr'],
+    peakFallback: options['billing_setting.peak_fallback'],
     pluginBillingExpr: options['billing_setting.plugin_billing_expr'],
   })
 }
@@ -231,6 +240,10 @@ export function pricingRow(
     ...row,
     name,
     billingMode,
+    peakFallback:
+      typeof values['billing_setting.peak_fallback'] === 'string'
+        ? (values['billing_setting.peak_fallback'] as string)
+        : '',
     pluginBillingExpr: values['billing_setting.plugin_billing_expr'],
   }
 }
@@ -264,6 +277,9 @@ export function pricingFromDraft(data: ModelRatioData): PricingValues {
       data.billingExpr || '',
       data.requestRuleExpr || ''
     )
+    if (data.peakFallback === 'peak' || data.peakFallback === 'off_peak') {
+      values['billing_setting.peak_fallback'] = data.peakFallback
+    }
   }
   return values
 }

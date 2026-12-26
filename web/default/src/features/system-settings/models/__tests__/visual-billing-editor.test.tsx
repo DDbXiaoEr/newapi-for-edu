@@ -310,6 +310,66 @@ test('keeps the condition tree as the default after switching models and applyin
   )
 })
 
+test('applies the peak / off-peak preset with two price sets and peak() condition', async () => {
+  const onBillingExprChange = vi.fn()
+  render(
+    <TieredPricingEditor
+      billingExpr=''
+      requestRuleExpr=''
+      onBillingExprChange={onBillingExprChange}
+      onRequestRuleExprChange={vi.fn()}
+    />
+  )
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'More templates...' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Peak / off-peak pricing' })
+  )
+  expect(onBillingExprChange).toHaveBeenLastCalledWith(
+    'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'
+  )
+  const peak = within(screen.getByRole('group', { name: 'Pricing tier peak' }))
+  expect(peak.getByRole('textbox', { name: 'Input price' })).toHaveValue('3')
+  expect(peak.getByRole('textbox', { name: 'Output price' })).toHaveValue('9')
+  expect(
+    peak.getByRole('combobox', { name: 'Condition input' })
+  ).toHaveTextContent('Peak period')
+  const generated = onBillingExprChange.mock.lastCall?.[0]
+  assert(generated)
+  expect(
+    evaluateBillingExpression(generated, {
+      now: new Date('2026-09-07T10:00:00+08:00'),
+      tokens: { p: 1000, c: 100, len: 1000 },
+    })
+  ).toMatchObject({ status: 'success', matchedTier: 'peak', cost: 3900 })
+})
+
+test('switches the peak condition to a time condition without losing prices', async () => {
+  const source =
+    'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'
+  const onBillingExprChange = vi.fn()
+  render(
+    <TieredPricingEditor
+      billingExpr={source}
+      requestRuleExpr=''
+      onBillingExprChange={onBillingExprChange}
+      onRequestRuleExprChange={vi.fn()}
+    />
+  )
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('combobox', { name: 'Condition input' }))
+  await user.click(screen.getByRole('option', { name: 'Hour of day' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Condition value' }), {
+    target: { value: '9' },
+  })
+  const changed = onBillingExprChange.mock.lastCall?.[0]
+  assert(changed)
+  expect(changed).toContain('hour("UTC")')
+  expect(changed).toContain('>= 9')
+  expect(changed).toContain('tier("peak", p * 3 + c * 9)')
+  expect(changed).toContain('tier("off_peak", p * 1.5 + c * 4.5)')
+})
+
 test('builds weekday peak pricing with two time ranges from an empty visual form', async () => {
   const onBillingExprChange = vi.fn()
   render(

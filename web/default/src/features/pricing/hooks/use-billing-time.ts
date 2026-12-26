@@ -69,7 +69,8 @@ export function useBillingTime(
     expression && enabled ? compileBillingExpression(expression) : null
   const needsTime =
     compiled?.status === 'ready' &&
-    TIME_FUNCTIONS.some((name) => compiled.functions.has(name))
+    (compiled.functions.has('peak') ||
+      TIME_FUNCTIONS.some((name) => compiled.functions.has(name)))
   return useSyncExternalStore(
     needsTime ? subscribeBillingTime : subscribeWithoutTime,
     needsTime ? getBillingTime : getNoTime,

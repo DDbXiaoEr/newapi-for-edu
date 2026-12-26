@@ -83,6 +83,8 @@ export type PricingModel = {
   billing_mode?: string
   /** Raw expression describing dynamic / tiered billing */
   billing_expr?: string
+  /** Peak price selection used when peak/off-peak billing is disabled */
+  peak_fallback?: 'peak' | 'off_peak' | string
   /** Task-plugin usage facts and their billing units. */
   billing_usage_schema?: BillingUsageSchema
   /** Display-only labeled usage vectors for pricing examples. */
