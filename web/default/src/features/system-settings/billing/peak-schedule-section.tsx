@@ -179,6 +179,11 @@ export function PeakScheduleSection(props: { rawSchedule: string }) {
           'Configure the shared peak periods for peak() in billing expressions. Times outside these periods use the off-peak price, for example: peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5).'
         )}
       </p>
+      <p className='text-muted-foreground text-xs'>
+        {t(
+          'Only peak periods are configured here. Every time outside these periods is automatically off-peak (the complement), and peak() is used as the peak condition.'
+        )}
+      </p>
       <div className='flex items-center justify-between gap-4 rounded-xl border p-3'>
         <div className='space-y-1'>
           <Label htmlFor='peak-schedule-enabled'>

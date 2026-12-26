@@ -7255,6 +7255,22 @@
     "Price used when peak/off-peak billing is disabled": "未启用峰谷计费时使用的价格",
     "Off-peak price": "谷价",
     "Peak price": "峰价",
-    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "未启用峰谷计费时，peak() 使用此处选择的模型价格；启用后，由全局峰谷时段决定使用峰价还是谷价。"
+    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "未启用峰谷计费时，peak() 使用此处选择的模型价格；启用后，由全局峰谷时段决定使用峰价还是谷价。",
+    "Otherwise": "否则",
+    "If": "如果",
+    "Otherwise, if": "否则，如果",
+    "Then charge": "则按此计费",
+    "If these conditions match": "如果满足以下条件",
+    "Otherwise, if these conditions match": "否则，如果满足以下条件",
+    "When matched, the price below is used. Otherwise, continue to the next rule.": "条件命中时使用下方价格；不命中则继续判断下一条规则。",
+    "Otherwise, continue to the next rule": "否则，继续判断下一条规则",
+    "How rules are evaluated": "规则判断顺序",
+    "Rules are checked from top to bottom. The first matching condition determines the price. The final fallback applies only when no earlier rule matched.": "规则自上而下依次判断：首条命中的条件决定价格；只有前面的规则都未命中时，才使用最后的兜底价格。",
+    "Matches peak hours in the shared schedule. Times outside the selected peak periods are automatically off-peak (the next rule).": "命中全局高峰时段；未选择的高峰时段以外自动视为低谷时段（进入下一档价格）。",
+    "The condition below is negated (NOT): it matches when the condition is false.": "下方条件取反（NOT）：原条件不成立时才命中。",
+    "ALL conditions in this group must match (AND).": "组内所有条件都必须成立（AND）。",
+    "ANY ONE condition in this group is enough (OR).": "组内任意一个条件成立即可（OR）。",
+    "Off-peak period": "低谷时段",
+    "Only peak periods are configured here. Every time outside these periods is automatically off-peak (the complement), and peak() is used as the peak condition.": "这里只需配置高峰时段；这些时段以外的时间自动属于低谷时段（取补集），计费表达式中使用 peak() 作为高峰条件。"
   }
 }

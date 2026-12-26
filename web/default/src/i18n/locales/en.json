@@ -7255,6 +7255,22 @@
     "Price used when peak/off-peak billing is disabled": "Price used when peak/off-peak billing is disabled",
     "Off-peak price": "Off-peak price",
     "Peak price": "Peak price",
-    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices."
+    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.",
+    "Otherwise": "Otherwise",
+    "If": "If",
+    "Otherwise, if": "Otherwise, if",
+    "Then charge": "Then charge",
+    "If these conditions match": "If these conditions match",
+    "Otherwise, if these conditions match": "Otherwise, if these conditions match",
+    "When matched, the price below is used. Otherwise, continue to the next rule.": "When matched, the price below is used. Otherwise, continue to the next rule.",
+    "Otherwise, continue to the next rule": "Otherwise, continue to the next rule",
+    "How rules are evaluated": "How rules are evaluated",
+    "Rules are checked from top to bottom. The first matching condition determines the price. The final fallback applies only when no earlier rule matched.": "Rules are checked from top to bottom. The first matching condition determines the price. The final fallback applies only when no earlier rule matched.",
+    "Matches peak hours in the shared schedule. Times outside the selected peak periods are automatically off-peak (the next rule).": "Matches peak hours in the shared schedule. Times outside the selected peak periods are automatically off-peak (the next rule).",
+    "The condition below is negated (NOT): it matches when the condition is false.": "The condition below is negated (NOT): it matches when the condition is false.",
+    "ALL conditions in this group must match (AND).": "ALL conditions in this group must match (AND).",
+    "ANY ONE condition in this group is enough (OR).": "ANY ONE condition in this group is enough (OR).",
+    "Off-peak period": "Off-peak period",
+    "Only peak periods are configured here. Every time outside these periods is automatically off-peak (the complement), and peak() is used as the peak condition.": "Only peak periods are configured here. Every time outside these periods is automatically off-peak (the complement), and peak() is used as the peak condition."
   }
 }

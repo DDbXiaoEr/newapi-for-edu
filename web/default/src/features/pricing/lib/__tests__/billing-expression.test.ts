@@ -221,6 +221,9 @@ describe('local billing expression evaluation', () => {
     expect(formatBillingCondition('peak()', translations.t, 'zh')).toBe(
       '高峰时段'
     )
+    expect(formatBillingCondition('!peak()', translations.t, 'zh')).toBe(
+      '低谷时段'
+    )
   })
   test('evaluates peak() against the shared schedule and frozen request time', () => {
     const expression =

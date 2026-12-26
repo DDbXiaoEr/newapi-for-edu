@@ -7197,6 +7197,22 @@
     "Price used when peak/off-peak billing is disabled": "Giá dùng khi tắt tính phí giờ cao điểm / thấp điểm",
     "Off-peak price": "Giá thấp điểm",
     "Peak price": "Giá cao điểm",
-    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "Khi tắt tính phí giờ cao điểm / thấp điểm, peak() dùng giá mô hình này. Khi bật, lịch dùng chung sẽ quyết định giá cao điểm hoặc thấp điểm."
+    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "Khi tắt tính phí giờ cao điểm / thấp điểm, peak() dùng giá mô hình này. Khi bật, lịch dùng chung sẽ quyết định giá cao điểm hoặc thấp điểm.",
+    "Otherwise": "Ngược lại",
+    "If": "Nếu",
+    "Otherwise, if": "Ngược lại, nếu",
+    "Then charge": "Khi đó tính phí",
+    "If these conditions match": "Nếu các điều kiện sau phù hợp",
+    "Otherwise, if these conditions match": "Ngược lại, nếu các điều kiện sau phù hợp",
+    "When matched, the price below is used. Otherwise, continue to the next rule.": "Khi khớp, dùng giá bên dưới. Nếu không khớp, tiếp tục quy tắc tiếp theo.",
+    "Otherwise, continue to the next rule": "Ngược lại, tiếp tục quy tắc tiếp theo",
+    "How rules are evaluated": "Cách đánh giá quy tắc",
+    "Rules are checked from top to bottom. The first matching condition determines the price. The final fallback applies only when no earlier rule matched.": "Các quy tắc được kiểm tra từ trên xuống dưới. Điều kiện khớp đầu tiên quyết định giá. Giá dự phòng cuối cùng chỉ áp dụng khi không có quy tắc nào trước đó khớp.",
+    "Matches peak hours in the shared schedule. Times outside the selected peak periods are automatically off-peak (the next rule).": "Khớp giờ cao điểm trong lịch dùng chung. Thời gian ngoài các khung giờ cao điểm đã chọn tự động là thấp điểm (quy tắc tiếp theo).",
+    "The condition below is negated (NOT): it matches when the condition is false.": "Điều kiện bên dưới bị phủ định (NOT): khớp khi điều kiện sai.",
+    "ALL conditions in this group must match (AND).": "TẤT CẢ điều kiện trong nhóm này phải khớp (AND).",
+    "ANY ONE condition in this group is enough (OR).": "CHỈ CẦN MỘT điều kiện trong nhóm này khớp (OR).",
+    "Off-peak period": "Khung giờ thấp điểm",
+    "Only peak periods are configured here. Every time outside these periods is automatically off-peak (the complement), and peak() is used as the peak condition.": "Ở đây chỉ cấu hình khung giờ cao điểm. Mọi thời điểm ngoài các khung giờ này tự động là thấp điểm (phần bù), và peak() được dùng làm điều kiện cao điểm."
   }
 }

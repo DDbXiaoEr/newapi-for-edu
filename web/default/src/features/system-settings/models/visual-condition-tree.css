@@ -61,6 +61,11 @@ For commercial licensing, please contact support@quantumnous.com
   color: var(--condition-label);
 }
 
+.billing-condition-hint {
+  color: var(--condition-label);
+  opacity: 0.85;
+}
+
 .billing-condition-children {
   margin: 0 0.75rem 0.75rem 1.125rem;
   padding-inline-start: 1rem;

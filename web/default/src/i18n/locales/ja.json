@@ -7197,6 +7197,22 @@
     "Price used when peak/off-peak billing is disabled": "ピーク / オフピーク課金が無効な場合に使用する料金",
     "Off-peak price": "オフピーク料金",
     "Peak price": "ピーク料金",
-    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "ピーク / オフピーク課金が無効な場合、peak() はこのモデル料金を使用します。有効な場合は共通の時間帯設定でピーク料金とオフピーク料金を切り替えます。"
+    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "ピーク / オフピーク課金が無効な場合、peak() はこのモデル料金を使用します。有効な場合は共通の時間帯設定でピーク料金とオフピーク料金を切り替えます。",
+    "Otherwise": "それ以外",
+    "If": "条件",
+    "Otherwise, if": "それ以外で、もし",
+    "Then charge": "その場合の料金",
+    "If these conditions match": "この条件に一致する場合",
+    "Otherwise, if these conditions match": "それ以外で、この条件に一致する場合",
+    "When matched, the price below is used. Otherwise, continue to the next rule.": "一致した場合は下の料金を使用します。一致しない場合は次のルールへ進みます。",
+    "Otherwise, continue to the next rule": "それ以外は次のルールへ進む",
+    "How rules are evaluated": "ルールの判定順",
+    "Rules are checked from top to bottom. The first matching condition determines the price. The final fallback applies only when no earlier rule matched.": "ルールは上から順に判定されます。最初に一致した条件の料金が適用され、最後のフォールバックは前のどのルールも一致しなかった場合にのみ使われます。",
+    "Matches peak hours in the shared schedule. Times outside the selected peak periods are automatically off-peak (the next rule).": "共通のピーク時間帯に一致します。選択したピーク時間帯以外は自動的にオフピーク（次のルール）になります。",
+    "The condition below is negated (NOT): it matches when the condition is false.": "下の条件は否定（NOT）されています。条件が偽のときに一致します。",
+    "ALL conditions in this group must match (AND).": "このグループ内のすべての条件が一致する必要があります（AND）。",
+    "ANY ONE condition in this group is enough (OR).": "このグループ内のいずれか 1 つの条件が一致すれば十分です（OR）。",
+    "Off-peak period": "オフピーク時間帯",
+    "Only peak periods are configured here. Every time outside these periods is automatically off-peak (the complement), and peak() is used as the peak condition.": "ここではピーク時間帯のみを設定します。それ以外の時間は自動的にオフピーク（補集合）となり、請求式では peak() をピーク条件として使います。"
   }
 }

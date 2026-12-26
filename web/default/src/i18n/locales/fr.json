@@ -7197,6 +7197,22 @@
     "Price used when peak/off-peak billing is disabled": "Prix utilisé lorsque la facturation heures pleines / creuses est désactivée",
     "Off-peak price": "Prix creux",
     "Peak price": "Prix plein",
-    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "Lorsque la facturation heures pleines / creuses est désactivée, peak() utilise ce prix du modèle. Lorsqu'elle est activée, le planning partagé choisit entre prix plein et prix creux."
+    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "Lorsque la facturation heures pleines / creuses est désactivée, peak() utilise ce prix du modèle. Lorsqu'elle est activée, le planning partagé choisit entre prix plein et prix creux.",
+    "Otherwise": "Sinon",
+    "If": "Si",
+    "Otherwise, if": "Sinon, si",
+    "Then charge": "Alors facturer",
+    "If these conditions match": "Si ces conditions sont remplies",
+    "Otherwise, if these conditions match": "Sinon, si ces conditions sont remplies",
+    "When matched, the price below is used. Otherwise, continue to the next rule.": "Si la condition correspond, le prix ci-dessous s'applique. Sinon, passez à la règle suivante.",
+    "Otherwise, continue to the next rule": "Sinon, passer à la règle suivante",
+    "How rules are evaluated": "Ordre d'évaluation des règles",
+    "Rules are checked from top to bottom. The first matching condition determines the price. The final fallback applies only when no earlier rule matched.": "Les règles sont évaluées de haut en bas. La première condition correspondante détermine le prix. Le tarif de repli final ne s'applique que si aucune règle précédente ne correspond.",
+    "Matches peak hours in the shared schedule. Times outside the selected peak periods are automatically off-peak (the next rule).": "Correspond aux heures pleines du planning partagé. Les moments hors des périodes pleines sélectionnées sont automatiquement creux (règle suivante).",
+    "The condition below is negated (NOT): it matches when the condition is false.": "La condition ci-dessous est inversée (NOT) : elle correspond lorsque la condition est fausse.",
+    "ALL conditions in this group must match (AND).": "TOUTES les conditions de ce groupe doivent être remplies (AND).",
+    "ANY ONE condition in this group is enough (OR).": "UNE SEULE condition de ce groupe suffit (OR).",
+    "Off-peak period": "Période creuse",
+    "Only peak periods are configured here. Every time outside these periods is automatically off-peak (the complement), and peak() is used as the peak condition.": "Seules les périodes pleines sont configurées ici. Tout moment en dehors de ces périodes est automatiquement creux (complément), et peak() sert de condition pleine."
   }
 }

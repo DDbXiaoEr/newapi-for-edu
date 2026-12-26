@@ -263,7 +263,9 @@ function ConditionFields(props: ConditionProps) {
           }}
         />
         <span className='text-muted-foreground text-xs'>
-          {t('Matches the shared peak schedule outside this expression.')}
+          {t(
+            'Matches peak hours in the shared schedule. Times outside the selected peak periods are automatically off-peak (the next rule).'
+          )}
         </span>
       </div>
     )
@@ -383,6 +385,14 @@ export function VisualConditionTree(props: ConditionProps) {
   const range = conditionRange(node)
   const group =
     node.kind !== 'comparison' && node.kind !== 'peak' && !props.implicitRange
+  let groupHint = t('ANY ONE condition in this group is enough (OR).')
+  if (node.kind === 'not') {
+    groupHint = t(
+      'The condition below is negated (NOT): it matches when the condition is false.'
+    )
+  } else if (node.kind === 'all') {
+    groupHint = t('ALL conditions in this group must match (AND).')
+  }
   if (!group) {
     return (
       <div
@@ -434,6 +444,9 @@ export function VisualConditionTree(props: ConditionProps) {
         </span>
         <ConditionActions {...props} group />
       </div>
+      <p className='billing-condition-hint text-muted-foreground px-3 pb-2 text-xs'>
+        {groupHint}
+      </p>
       {range ? (
         <div className='billing-condition-range'>
           <div className='billing-condition-row flex flex-wrap items-center gap-2'>

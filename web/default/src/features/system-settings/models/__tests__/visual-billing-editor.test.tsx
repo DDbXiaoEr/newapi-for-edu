@@ -344,6 +344,29 @@ test('applies the peak / off-peak preset with two price sets and peak() conditio
   ).toMatchObject({ status: 'success', matchedTier: 'peak', cost: 3900 })
 })
 
+test('explains ordered rule logic and the peak/off-peak complement relationship', () => {
+  render(
+    <TieredPricingEditor
+      billingExpr='peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'
+      requestRuleExpr=''
+      onBillingExprChange={vi.fn()}
+      onRequestRuleExprChange={vi.fn()}
+    />
+  )
+  expect(screen.getByText('How rules are evaluated')).toBeVisible()
+  expect(
+    screen.getByText(
+      /Times outside the selected peak periods are automatically off-peak/
+    )
+  ).toBeVisible()
+  expect(
+    screen.getByRole('note', {
+      name: 'Otherwise, continue to the next rule',
+    })
+  ).toBeVisible()
+  expect(screen.getAllByText('Then charge').length).toBeGreaterThan(0)
+})
+
 test('switches the peak condition to a time condition without losing prices', async () => {
   const source =
     'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'
@@ -1017,8 +1040,14 @@ test('changes logical groups, negation and branch removal through the visual con
     />
   )
   const user = userEvent.setup()
+  expect(
+    screen.getByText('ALL conditions in this group must match (AND).')
+  ).toBeVisible()
   await user.click(screen.getByRole('combobox', { name: 'Condition group' }))
   await user.click(screen.getByRole('option', { name: 'Any condition' }))
+  expect(
+    screen.getByText('ANY ONE condition in this group is enough (OR).')
+  ).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Condition actions 1' }))
   await user.click(screen.getByRole('menuitem', { name: 'Negate condition' }))
   const negated = onBillingExprChange.mock.lastCall?.[0]

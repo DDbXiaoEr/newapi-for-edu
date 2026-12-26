@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ChevronDown } from 'lucide-react'
+import { ArrowDown, ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -195,6 +195,12 @@ function PricingRuleCard(
       condition: matchDescription,
     })
   }
+  let logicLabel = t('If')
+  if (node.kind === 'tier') {
+    logicLabel = t('Otherwise')
+  } else if (!props.first) {
+    logicLabel = t('Otherwise, if')
+  }
 
   // A later rule owns its conditions and matched subtree, but not the following fallback rules.
   const ids = new Set<string>()
@@ -245,11 +251,19 @@ function PricingRuleCard(
                 <Badge variant='outline'>{t('Fallback tier')}</Badge>
               )}
             </span>
-            <span className='text-muted-foreground block text-sm break-words'>
-              {matchDescription}
+            <span className='flex flex-wrap items-start gap-2 text-sm break-words'>
+              <Badge variant='outline' className='mt-0.5 shrink-0 font-normal'>
+                {logicLabel}
+              </Badge>
+              <span className='text-muted-foreground min-w-0 flex-1'>
+                {matchDescription}
+              </span>
             </span>
             {tier.kind === 'tier' && (
-              <span className='flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums'>
+              <span className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums'>
+                <Badge variant='secondary' className='font-normal'>
+                  {t('Then charge')}
+                </Badge>
                 {tier.billingUnit === 'request' ? (
                   <span>
                     {props.imageCount
@@ -304,13 +318,22 @@ function PricingRuleCard(
         <div className='space-y-4'>
           {node.kind === 'branch' && (
             <div className='space-y-2'>
-              <p className='text-sm font-medium'>{t('Tier conditions')}</p>
+              <p className='text-sm font-medium'>
+                {props.first
+                  ? t('If these conditions match')
+                  : t('Otherwise, if these conditions match')}
+              </p>
               <VisualConditionTree
                 node={node.condition}
                 path={props.number}
                 issues={props.issues}
                 onChange={(condition) => props.onChange({ ...node, condition })}
               />
+              <p className='text-muted-foreground text-xs'>
+                {t(
+                  'When matched, the price below is used. Otherwise, continue to the next rule.'
+                )}
+              </p>
             </div>
           )}
           {tier.kind === 'tier' ? (
@@ -344,6 +367,24 @@ function PricingRuleCard(
   )
 }
 
+function RuleConnector() {
+  const { t } = useTranslation()
+  return (
+    <div
+      role='note'
+      aria-label={t('Otherwise, continue to the next rule')}
+      className='text-muted-foreground flex items-center gap-2 py-2 text-xs'
+    >
+      <span className='bg-border h-px flex-1' aria-hidden='true' />
+      <span className='flex items-center gap-1 rounded-full border px-2 py-0.5'>
+        <ArrowDown aria-hidden='true' className='size-3' />
+        {t('Otherwise, continue to the next rule')}
+      </span>
+      <span className='bg-border h-px flex-1' aria-hidden='true' />
+    </div>
+  )
+}
+
 function PricingRuleList(props: PricingNodeProps & { prefix: string }) {
   const { t } = useTranslation()
   const rules: VisualPricingNode[] = []
@@ -354,7 +395,7 @@ function PricingRuleList(props: PricingNodeProps & { prefix: string }) {
   }
   rules.push(current)
   return (
-    <ol aria-label={t('Pricing rules')} className='min-w-0 space-y-3'>
+    <ol aria-label={t('Pricing rules')} className='min-w-0 space-y-1'>
       {rules.map((node, index) => (
         <li key={node.id} className='min-w-0'>
           <PricingRuleCard
@@ -372,6 +413,7 @@ function PricingRuleList(props: PricingNodeProps & { prefix: string }) {
               props.onChange(root)
             }}
           />
+          {index < rules.length - 1 && <RuleConnector />}
         </li>
       ))}
     </ol>
@@ -388,11 +430,17 @@ export function VisualBillingDocumentEditor(props: {
   return (
     <div className='space-y-3'>
       {props.document.root.kind === 'branch' && (
-        <p className='text-muted-foreground text-xs'>
-          {t(
-            'Rules are checked in order. The first match determines the price.'
-          )}
-        </p>
+        <div
+          role='note'
+          className='bg-muted/30 space-y-1 rounded-lg border px-3 py-2 text-xs'
+        >
+          <p className='font-medium'>{t('How rules are evaluated')}</p>
+          <p className='text-muted-foreground'>
+            {t(
+              'Rules are checked from top to bottom. The first matching condition determines the price. The final fallback applies only when no earlier rule matched.'
+            )}
+          </p>
+        </div>
       )}
       <PricingRuleList
         imageCount={props.document.imageCount}

@@ -7197,6 +7197,22 @@
     "Price used when peak/off-peak billing is disabled": "Цена при отключённой пиковой / непиковой тарификации",
     "Off-peak price": "Непиковая цена",
     "Peak price": "Пиковая цена",
-    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "При отключённой пиковой / непиковой тарификации peak() использует эту цену модели. При включённой общее расписание выбирает между пиковой и непиковой ценой."
+    "When peak/off-peak billing is disabled, peak() uses this model price. When enabled, the shared schedule decides between peak and off-peak prices.": "При отключённой пиковой / непиковой тарификации peak() использует эту цену модели. При включённой общее расписание выбирает между пиковой и непиковой ценой.",
+    "Otherwise": "Иначе",
+    "If": "Если",
+    "Otherwise, if": "Иначе, если",
+    "Then charge": "Тогда тариф",
+    "If these conditions match": "Если эти условия выполнены",
+    "Otherwise, if these conditions match": "Иначе, если эти условия выполнены",
+    "When matched, the price below is used. Otherwise, continue to the next rule.": "При совпадении используется цена ниже. Иначе проверяется следующее правило.",
+    "Otherwise, continue to the next rule": "Иначе перейти к следующему правилу",
+    "How rules are evaluated": "Порядок проверки правил",
+    "Rules are checked from top to bottom. The first matching condition determines the price. The final fallback applies only when no earlier rule matched.": "Правила проверяются сверху вниз. Первое совпавшее условие определяет цену. Резервная цена применяется только тогда, когда ни одно из предыдущих правил не совпало.",
+    "Matches peak hours in the shared schedule. Times outside the selected peak periods are automatically off-peak (the next rule).": "Совпадает с пиковыми часами общего расписания. Время вне выбранных пиковых периодов автоматически считается непиковым (следующее правило).",
+    "The condition below is negated (NOT): it matches when the condition is false.": "Условие ниже инвертировано (NOT): оно совпадает, когда условие ложно.",
+    "ALL conditions in this group must match (AND).": "ВСЕ условия в этой группе должны выполняться (AND).",
+    "ANY ONE condition in this group is enough (OR).": "ДОСТАТОЧНО ЛЮБОГО одного условия в этой группе (OR).",
+    "Off-peak period": "Непиковой период",
+    "Only peak periods are configured here. Every time outside these periods is automatically off-peak (the complement), and peak() is used as the peak condition.": "Здесь настраиваются только пиковые периоды. Всё время вне них автоматически считается непиковым (дополнение), а peak() используется как условие пика."
   }
 }
