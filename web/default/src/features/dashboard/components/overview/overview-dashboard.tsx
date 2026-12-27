@@ -64,6 +64,7 @@ import {
   useApiInfo,
   useDashboardContentVisibility,
 } from '../../hooks/use-status-data'
+import { toOpenAiChatCompletionsUrl } from '../../lib/api-info'
 import { DashboardAutoRefreshToggle } from '../dashboard-auto-refresh-toggle'
 import { AnnouncementsPanel } from './announcements-panel'
 import { ApiInfoPanel } from './api-info-panel'
@@ -148,18 +149,9 @@ function getCurrentOrigin(): string {
 }
 
 function normalizeEndpoint(sourceUrl?: string): string {
-  const fallback = `${getCurrentOrigin()}/v1/chat/completions`
   const trimmed = sourceUrl?.trim()
-  if (!trimmed) return fallback
-
-  const withoutTrailingSlash = trimmed.replace(/\/+$/, '')
-  if (withoutTrailingSlash.endsWith('/v1/chat/completions')) {
-    return withoutTrailingSlash
-  }
-  if (withoutTrailingSlash.endsWith('/v1')) {
-    return `${withoutTrailingSlash}/chat/completions`
-  }
-  return `${withoutTrailingSlash}/v1/chat/completions`
+  if (!trimmed) return `${getCurrentOrigin()}/v1/chat/completions`
+  return toOpenAiChatCompletionsUrl(trimmed)
 }
 
 function getPreferredKey(keys: ApiKey[]): ApiKey | null {

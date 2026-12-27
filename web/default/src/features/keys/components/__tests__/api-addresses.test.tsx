@@ -84,25 +84,35 @@ it('shows every configured address and copies only the chosen visible URL', asyn
   await user.click(screen.getByRole('button', { name: 'API Addresses' }))
   const dialog = await screen.findByRole('dialog', { name: 'API Addresses' })
   const rows = within(dialog).getAllByRole('listitem')
-  expect(rows).toHaveLength(2)
+  expect(rows).toHaveLength(4)
   expect(rows[0]).toHaveTextContent('Global')
   expect(rows[0]).toHaveTextContent('Worldwide access')
   expect(within(rows[0]).getByText('https://api.example.com/v1')).toBeVisible()
-  expect(rows[1]).toHaveTextContent('Asia')
-  expect(rows[1]).toHaveTextContent('Regional access')
+  expect(rows[1]).toHaveTextContent('Global · OpenAI Chat Completions')
   expect(
-    within(rows[1]).getByText('https://asia.example.com/gateway/v1/')
+    within(rows[1]).getByText('https://api.example.com/v1/chat/completions')
+  ).toBeVisible()
+  expect(rows[2]).toHaveTextContent('Asia')
+  expect(rows[2]).toHaveTextContent('Regional access')
+  expect(
+    within(rows[2]).getByText('https://asia.example.com/gateway/v1/')
+  ).toBeVisible()
+  expect(rows[3]).toHaveTextContent('Asia · OpenAI Chat Completions')
+  expect(
+    within(rows[3]).getByText(
+      'https://asia.example.com/gateway/v1/chat/completions'
+    )
   ).toBeVisible()
   expect(writeText).not.toHaveBeenCalled()
 
   await user.click(
-    within(rows[1]).getByRole('button', {
+    within(rows[2]).getByRole('button', {
       name: 'Copy API URL: https://asia.example.com/gateway/v1/',
     })
   )
   expect(writeText).toHaveBeenCalledWith('https://asia.example.com/gateway/v1/')
   expect(
-    await within(rows[1]).findByRole('button', { name: 'Copied' })
+    await within(rows[2]).findByRole('button', { name: 'Copied' })
   ).toBeVisible()
   expect(
     within(rows[0]).getByRole('button', {
@@ -119,11 +129,13 @@ it.each([
     },
     label: 'Default API address',
     url: 'https://gateway.example.com/proxy/',
+    fullUrl: 'https://gateway.example.com/proxy/v1/chat/completions',
   },
   {
     status: { api_info: [] },
     label: 'Current domain',
     url: window.location.origin,
+    fullUrl: `${window.location.origin}/v1/chat/completions`,
   },
   {
     status: {
@@ -140,10 +152,11 @@ it.each([
     },
     label: 'Default API address',
     url: 'https://gateway.example.com',
+    fullUrl: 'https://gateway.example.com/v1/chat/completions',
   },
 ])(
-  'shows and copies the fallback $label when no configured addresses are available',
-  async ({ status, label, url }) => {
+  'shows and copies the fallback $label and full OpenAI URL when no configured addresses are available',
+  async ({ status, label, url, fullUrl }) => {
     const user = userEvent.setup()
     const writeText = vi.spyOn(navigator.clipboard, 'writeText')
     renderAddresses(status)
@@ -154,9 +167,10 @@ it.each([
     await user.keyboard('{Enter}')
     const dialog = await screen.findByRole('dialog', { name: 'API Addresses' })
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(2)
     expect(within(dialog).getByText(label)).toBeVisible()
     expect(within(dialog).getByText(url)).toBeVisible()
+    expect(within(dialog).getByText(fullUrl)).toBeVisible()
     const copy = within(dialog).getByRole('button', {
       name: `Copy API URL: ${url}`,
     })
@@ -206,6 +220,9 @@ it('keeps long addresses readable within the scrollable panel and updates when c
   expect(
     await within(dialog).findByText('https://new.example.com')
   ).toBeVisible()
+  expect(
+    within(dialog).getByText('https://new.example.com/v1/chat/completions')
+  ).toBeVisible()
   expect(within(dialog).queryByText(url)).not.toBeInTheDocument()
   await user.click(
     within(dialog).getByRole('button', {
@@ -213,4 +230,47 @@ it('keeps long addresses readable within the scrollable panel and updates when c
     })
   )
   expect(await navigator.clipboard.readText()).toBe('https://new.example.com')
+})
+
+it('does not duplicate an address that already is the full OpenAI endpoint', async () => {
+  const user = userEvent.setup()
+  const url = 'https://api.example.com/v1/chat/completions'
+  renderAddresses({
+    api_info: [
+      {
+        route: 'Complete endpoint',
+        description: 'Already full URL',
+        url,
+        color: 'blue',
+      },
+    ],
+  })
+
+  await user.click(screen.getByRole('button', { name: 'API Addresses' }))
+  const dialog = await screen.findByRole('dialog', { name: 'API Addresses' })
+  const rows = within(dialog).getAllByRole('listitem')
+  expect(rows).toHaveLength(1)
+  expect(within(rows[0]).getByText(url)).toBeVisible()
+})
+
+it('appends the OpenAI Chat Completions path when the base URL has no version segment', async () => {
+  const user = userEvent.setup()
+  renderAddresses({
+    api_info: [
+      {
+        route: 'Gateway root',
+        description: 'No version in base',
+        url: 'https://api.example.com/gateway/',
+        color: 'blue',
+      },
+    ],
+  })
+
+  await user.click(screen.getByRole('button', { name: 'API Addresses' }))
+  const dialog = await screen.findByRole('dialog', { name: 'API Addresses' })
+  expect(
+    within(dialog).getByText(
+      'https://api.example.com/gateway/v1/chat/completions'
+    )
+  ).toBeVisible()
 })

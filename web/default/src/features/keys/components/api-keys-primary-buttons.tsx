@@ -37,6 +37,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
+import { toOpenAiChatCompletionsUrl } from '@/features/dashboard/lib/api-info'
 import { useStatus } from '@/hooks/use-status'
 
 import { useApiKeys } from './api-keys-provider'
@@ -59,6 +60,20 @@ export function ApiKeysPrimaryButtons() {
           description: '',
         },
       ]
+  const addressEntries = addresses.flatMap((address) => {
+    const fullUrl = toOpenAiChatCompletionsUrl(address.url)
+    if (!fullUrl || fullUrl === address.url) {
+      return [address]
+    }
+    return [
+      address,
+      {
+        url: fullUrl,
+        route: `${address.route} · ${t('OpenAI Chat Completions')}`,
+        description: '',
+      },
+    ]
+  })
 
   return (
     <div className='flex flex-wrap gap-2'>
@@ -77,7 +92,7 @@ export function ApiKeysPrimaryButtons() {
             <LoadingState inline size='sm' message={t('Loading...')} />
           ) : (
             <ItemGroup>
-              {addresses.map((address) => (
+              {addressEntries.map((address) => (
                 <Item
                   key={address.url}
                   role='listitem'

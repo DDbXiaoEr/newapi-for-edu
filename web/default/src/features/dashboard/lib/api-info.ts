@@ -19,6 +19,17 @@ For commercial licensing, please contact support@quantumnous.com
 import type { PingStatus } from '@/features/dashboard/types'
 
 /**
+ * Normalize an API base URL to the full OpenAI Chat Completions endpoint.
+ */
+export function toOpenAiChatCompletionsUrl(url: string): string {
+  const normalized = url.trim().replace(/\/+$/, '')
+  if (!normalized) return ''
+  if (normalized.endsWith('/v1/chat/completions')) return normalized
+  if (normalized.endsWith('/v1')) return `${normalized}/chat/completions`
+  return `${normalized}/v1/chat/completions`
+}
+
+/**
  * Get color class for latency status
  */
 export function getLatencyColorClass(latency: number): string {
@@ -46,7 +57,7 @@ export async function testUrlLatency(url: string): Promise<PingStatus> {
     const latency = Math.round(endTime - startTime)
 
     return { latency, testing: false, error: false }
-  } catch (_error) {
+  } catch {
     return { latency: null, testing: false, error: true }
   }
 }
