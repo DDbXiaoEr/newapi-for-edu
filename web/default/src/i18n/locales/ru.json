@@ -7236,6 +7236,15 @@
     "Peak date range requires a start date.": "Для пикового диапазона требуется дата начала.",
     "Off-peak date range requires a start date.": "Для непикового диапазона требуется дата начала.",
     "Enter dates in YYYY-MM-DD format.": "Введите даты в формате ГГГГ-ММ-ДД.",
-    "End date must not be before start date.": "Дата окончания не может быть раньше даты начала."
+    "End date must not be before start date.": "Дата окончания не может быть раньше даты начала.",
+    "WorkBuddy is Tencent's desktop AI agent for everyday work. Import it into CC Switch in one click with the full Chat Completions endpoint, or add an OpenAI-compatible custom model in its models.json file.": "WorkBuddy — настольный ИИ-агент Tencent для повседневной работы. Импортируйте его в CC Switch одним кликом с полным адресом Chat Completions или добавьте OpenAI-совместимую модель в файл models.json.",
+    "Use full OpenAI API path": "Использовать полный путь OpenAI API",
+    "Generate /v1/chat/completions instead of /v1 for OpenAI-compatible clients that do not append the path automatically.": "Генерировать /v1/chat/completions вместо /v1 для OpenAI-совместимых клиентов, которые не добавляют путь автоматически.",
+    "Manual configuration": "Ручная настройка",
+    "Generated link": "Созданная ссылка",
+    "Import link": "Ссылка импорта",
+    "Download configuration file": "Скачать файл конфигурации",
+    "No available model found. Select a model before importing.": "Доступные модели не найдены. Выберите модель перед импортом.",
+    "Choose which API key to use in the generated configurations.": "Выберите API-ключ для использования в созданных конфигурациях."
   }
 }

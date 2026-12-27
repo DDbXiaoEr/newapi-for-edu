@@ -25,6 +25,8 @@ export type QuickAccessContext = {
   apiKey: string
   /** First available model, used to seed ready-to-use configuration. */
   model?: string
+  /** Emit `/v1/chat/completions` instead of `/v1` for OpenAI-compatible clients. */
+  useFullOpenAiPath?: boolean
 }
 
 export type ConfigSnippet = {
@@ -32,7 +34,7 @@ export type ConfigSnippet = {
   labelKey: string
   /** Optional human-readable file path shown next to the label. */
   filePath?: string
-  language: 'bash' | 'json' | 'toml'
+  language: 'bash' | 'json' | 'toml' | 'text'
   value: string
 }
 
@@ -62,6 +64,25 @@ function modelOf(ctx: QuickAccessContext): string {
   return ctx.model?.trim() || FALLBACK_MODEL
 }
 
+function serverRoot(serverAddress: string): string {
+  return serverAddress.replace(/\/+$/, '')
+}
+
+/**
+ * OpenAI-compatible base URL. When the full-path option is enabled, append the
+ * Chat Completions path for clients that do not complete it automatically.
+ */
+export function getOpenAiBaseUrl(
+  ctx: Pick<QuickAccessContext, 'serverAddress' | 'useFullOpenAiPath'>
+): string {
+  const baseUrl = `${serverRoot(ctx.serverAddress)}/v1`
+  return ctx.useFullOpenAiPath ? `${baseUrl}/chat/completions` : baseUrl
+}
+
+export function getOpenAiChatCompletionsUrl(serverAddress: string): string {
+  return `${serverRoot(serverAddress)}/v1/chat/completions`
+}
+
 function openCodeConfig(ctx: QuickAccessContext): string {
   return JSON.stringify(
     {
@@ -71,7 +92,7 @@ function openCodeConfig(ctx: QuickAccessContext): string {
           npm: '@ai-sdk/openai-compatible',
           name: 'New API',
           options: {
-            baseURL: `${ctx.serverAddress}/v1`,
+            baseURL: getOpenAiBaseUrl(ctx),
             apiKey: apiKeyOf(ctx),
           },
           models: {
@@ -105,8 +126,38 @@ function codexConfig(ctx: QuickAccessContext): string {
     '',
     '[model_providers.new-api]',
     'name = "New API"',
-    `base_url = "${ctx.serverAddress}/v1"`,
+    `base_url = "${getOpenAiBaseUrl(ctx)}"`,
     'env_key = "NEW_API_KEY"',
+  ].join('\n')
+}
+
+function workBuddyModelsConfig(ctx: QuickAccessContext): string {
+  const model = modelOf(ctx)
+  return JSON.stringify(
+    {
+      models: [
+        {
+          id: model,
+          name: model,
+          vendor: 'Custom',
+          apiKey: apiKeyOf(ctx),
+          url: getOpenAiChatCompletionsUrl(ctx.serverAddress),
+          supportsToolCall: true,
+          supportsImages: false,
+        },
+      ],
+      availableModels: [model],
+    },
+    null,
+    2
+  )
+}
+
+function workBuddyManualConfig(ctx: QuickAccessContext): string {
+  return [
+    `Base URL: ${getOpenAiBaseUrl(ctx)}`,
+    `API Key: ${apiKeyOf(ctx)}`,
+    `Model: ${modelOf(ctx)}`,
   ].join('\n')
 }
 
@@ -118,6 +169,7 @@ export const BUILTIN_CLIENTS: BuiltinClient[] = [
       'OpenCode is an open-source AI coding agent for the terminal. Register this service as an OpenAI-compatible provider in its config file.',
     docsUrl: 'https://opencode.ai/docs/',
     installCommand: 'curl -fsSL https://opencode.ai/install | bash',
+    quickImport: { app: 'opencode', name: 'New API (OpenCode)' },
     snippets: (ctx) => [
       {
         labelKey: 'Configuration File',
@@ -171,6 +223,28 @@ export const BUILTIN_CLIENTS: BuiltinClient[] = [
         labelKey: 'Environment variables',
         language: 'bash',
         value: `export NEW_API_KEY="${apiKeyOf(ctx)}"`,
+      },
+    ],
+  },
+  {
+    id: 'workbuddy',
+    name: 'WorkBuddy',
+    descriptionKey:
+      "WorkBuddy is Tencent's desktop AI agent for everyday work. Import it into CC Switch in one click with the full Chat Completions endpoint, or add an OpenAI-compatible custom model in its models.json file.",
+    docsUrl:
+      'https://www.workbuddy.ai/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Model-Configuration',
+    quickImport: { app: 'workbuddy', name: 'New API (WorkBuddy)' },
+    snippets: (ctx) => [
+      {
+        labelKey: 'Configuration File',
+        filePath: '~/.workbuddy/models.json',
+        language: 'json',
+        value: workBuddyModelsConfig(ctx),
+      },
+      {
+        labelKey: 'Manual configuration',
+        language: 'text',
+        value: workBuddyManualConfig(ctx),
       },
     ],
   },

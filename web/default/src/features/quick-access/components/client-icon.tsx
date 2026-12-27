@@ -21,6 +21,7 @@ import {
   Code2,
   Globe,
   MessageSquare,
+  Sparkles,
   SquareTerminal,
   type LucideIcon,
 } from 'lucide-react'
@@ -31,6 +32,7 @@ const BUILTIN_ICONS: Record<string, LucideIcon> = {
   opencode: SquareTerminal,
   'claude-code': Bot,
   codex: Code2,
+  workbuddy: Sparkles,
 }
 
 export function getClientIcon(client: ClientOption): LucideIcon {

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import { ArrowUpRight, ExternalLink } from 'lucide-react'
+import { ArrowUpRight, Download, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -32,11 +32,26 @@ import { buildCCSwitchImportUrl } from '@/features/keys/lib/cc-switch'
 import type { ClientOption, QuickAccessContext } from '../lib/clients'
 import { getClientIcon } from './client-icon'
 
+function getDownloadFileName(filePath: string): string {
+  return filePath.split(/[\\/]/).at(-1) || 'config'
+}
+
+function downloadTextFile(fileName: string, value: string) {
+  const blob = new Blob([value], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = fileName
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
 function SnippetBlock(props: {
   title: string
   filePath?: string
   value: string
 }) {
+  const { t } = useTranslation()
   return (
     <div className='border-border/60 overflow-hidden rounded-lg border'>
       <div className='bg-muted/40 flex items-center justify-between gap-2 px-3 py-1.5'>
@@ -49,7 +64,26 @@ function SnippetBlock(props: {
             </span>
           ) : null}
         </span>
-        <CopyButton value={props.value} />
+        <div className='flex items-center gap-0.5'>
+          {props.filePath ? (
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon'
+              aria-label={t('Download configuration file')}
+              title={t('Download configuration file')}
+              onClick={() =>
+                downloadTextFile(
+                  getDownloadFileName(props.filePath ?? ''),
+                  props.value
+                )
+              }
+            >
+              <Download className='size-4' aria-hidden='true' />
+            </Button>
+          ) : null}
+          <CopyButton value={props.value} />
+        </div>
       </div>
       <pre className='overflow-x-auto px-3 py-2 text-xs'>
         <code>{props.value}</code>
@@ -66,6 +100,18 @@ function BuiltinDetail(props: {
   const { t } = useTranslation()
   const client = props.client.builtin
   const Icon = getClientIcon(props.client)
+  const requiresModel = client.quickImport?.app === 'workbuddy'
+  const hasModel = Boolean(props.ctx.model?.trim())
+  const missingModel = requiresModel && !hasModel
+  const quickImportDisabled = !props.hasApiKey || missingModel
+  let quickImportWarning: string | null = null
+  if (!props.hasApiKey) {
+    quickImportWarning =
+      'No enabled API key found. Create or enable one before importing.'
+  } else if (missingModel) {
+    quickImportWarning =
+      'No available model found. Select a model before importing.'
+  }
 
   const quickImportUrl = client.quickImport
     ? buildCCSwitchImportUrl({
@@ -118,7 +164,7 @@ function BuiltinDetail(props: {
             <div className='flex flex-wrap items-center gap-2'>
               <Button
                 size='sm'
-                disabled={!props.hasApiKey}
+                disabled={quickImportDisabled}
                 onClick={() =>
                   window.open(quickImportUrl, '_blank', 'noopener')
                 }
@@ -133,11 +179,10 @@ function BuiltinDetail(props: {
                 tooltip={t('Copy import link')}
               />
             </div>
-            {!props.hasApiKey ? (
+            <SnippetBlock title={t('Import link')} value={quickImportUrl} />
+            {quickImportWarning ? (
               <p className='text-destructive text-xs'>
-                {t(
-                  'No enabled API key found. Create or enable one before importing.'
-                )}
+                {t(quickImportWarning)}
               </p>
             ) : null}
           </div>
@@ -185,6 +230,13 @@ function PresetDetail(props: {
   const Icon = getClientIcon(props.client)
   const needsKey = chatLinkRequiresApiKey(preset.url)
   const disabled = needsKey && !props.hasApiKey
+  const resolvedUrl = disabled
+    ? ''
+    : resolveChatUrl({
+        template: preset.url,
+        apiKey: needsKey ? props.ctx.apiKey : undefined,
+        serverAddress: props.ctx.serverAddress,
+      })
 
   return (
     <div className='space-y-4'>
@@ -212,12 +264,7 @@ function PresetDetail(props: {
             size='sm'
             disabled={disabled}
             onClick={() => {
-              const url = resolveChatUrl({
-                template: preset.url,
-                apiKey: needsKey ? props.ctx.apiKey : undefined,
-                serverAddress: props.ctx.serverAddress,
-              })
-              if (url) window.open(url, '_blank', 'noopener')
+              if (resolvedUrl) window.open(resolvedUrl, '_blank', 'noopener')
             }}
           >
             <ExternalLink className='size-4' aria-hidden='true' />
@@ -229,7 +276,9 @@ function PresetDetail(props: {
                 'No enabled API key found. Create or enable one before opening this client.'
               )}
             </p>
-          ) : null}
+          ) : (
+            <SnippetBlock title={t('Generated link')} value={resolvedUrl} />
+          )}
         </div>
       )}
     </div>

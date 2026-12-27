@@ -21,10 +21,11 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance, type i18n } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildCCSwitchImportUrl } from '@/features/keys/lib/cc-switch'
 import en from '@/i18n/locales/en.json'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { ClientDetail } from '../components/client-detail'
 import { QuickAccess } from '../index'
@@ -44,8 +45,48 @@ vi.mock('@/features/chat/hooks/use-chat-presets', () => ({
   }),
 }))
 
-vi.mock('@/features/chat/hooks/use-active-chat-key', () => ({
-  useActiveChatKey: () => ({ data: 'sk-active' }),
+const keyMocks = vi.hoisted(() => ({
+  items: [
+    {
+      id: 1,
+      name: 'Primary',
+      key: 'primary***',
+      status: 1,
+    },
+    {
+      id: 2,
+      name: 'Backup',
+      key: 'backup***',
+      status: 1,
+    },
+    {
+      id: 3,
+      name: 'Disabled',
+      key: 'disabled***',
+      status: 2,
+    },
+  ],
+  fullKeys: new Map<number, string>([
+    [1, 'primary-secret'],
+    [2, 'backup-secret'],
+    [3, 'disabled-secret'],
+  ]),
+}))
+
+vi.mock('@/features/keys/api', () => ({
+  getApiKeys: vi.fn(async () => ({
+    success: true,
+    data: {
+      items: keyMocks.items,
+      total: keyMocks.items.length,
+      page: 1,
+      page_size: 50,
+    },
+  })),
+  fetchTokenKey: vi.fn(async (id: number) => ({
+    success: true,
+    data: { key: keyMocks.fullKeys.get(id) ?? '' },
+  })),
 }))
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -64,7 +105,17 @@ function builtinOption(id: string): ClientOption & { kind: 'builtin' } {
   return { id: `builtin:${id}`, name: builtin.name, kind: 'builtin', builtin }
 }
 
+function resetKeyMocks() {
+  keyMocks.items = [
+    { id: 1, name: 'Primary', key: 'primary***', status: 1 },
+    { id: 2, name: 'Backup', key: 'backup***', status: 1 },
+    { id: 3, name: 'Disabled', key: 'disabled***', status: 2 },
+  ]
+}
+
 beforeEach(async () => {
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'tester', role: 1 })
+  resetKeyMocks()
   testI18n = createInstance()
   await testI18n.init({
     lng: 'en',
@@ -72,6 +123,10 @@ beforeEach(async () => {
     resources: { en },
     interpolation: { escapeValue: false },
   })
+})
+
+afterEach(() => {
+  useAuthStore.getState().auth.reset()
 })
 
 describe('buildCCSwitchImportUrl', () => {
@@ -91,6 +146,34 @@ describe('buildCCSwitchImportUrl', () => {
     )
     expect(parsed.searchParams.get('apiKey')).toBe('sk-test')
     expect(parsed.searchParams.get('model')).toBe('gpt-5')
+  })
+
+  it('appends /v1 for the opencode endpoint', () => {
+    const url = buildCCSwitchImportUrl({
+      app: 'opencode',
+      name: 'New API (OpenCode)',
+      serverAddress: 'https://api.example.com/',
+      apiKey: 'sk-test',
+      models: { model: 'gpt-4o' },
+    })
+    expect(new URL(url).searchParams.get('endpoint')).toBe(
+      'https://api.example.com/v1'
+    )
+  })
+
+  it('uses the full Chat Completions endpoint for WorkBuddy', () => {
+    const url = buildCCSwitchImportUrl({
+      app: 'workbuddy',
+      name: 'New API (WorkBuddy)',
+      serverAddress: 'https://api.example.com',
+      apiKey: 'sk-test',
+      models: { model: 'gpt-4o' },
+    })
+    const parsed = new URL(url)
+    expect(parsed.searchParams.get('endpoint')).toBe(
+      'https://api.example.com/v1/chat/completions'
+    )
+    expect(parsed.searchParams.get('model')).toBe('gpt-4o')
   })
 
   it('uses the service root for claude', () => {
@@ -113,7 +196,7 @@ describe('ClientDetail', () => {
     model: 'gpt-4o',
   }
 
-  it('shows only manual configuration for OpenCode', () => {
+  it('offers a CC Switch import link and configuration file for OpenCode', () => {
     render(
       <I18nextProvider i18n={testI18n}>
         <ClientDetail client={builtinOption('opencode')} ctx={ctx} hasApiKey />
@@ -121,11 +204,31 @@ describe('ClientDetail', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'OpenCode' })).toBeVisible()
-    expect(screen.queryByText('Quick import')).not.toBeInTheDocument()
+    expect(screen.getByText('Quick import')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Open CC Switch' })).toBeEnabled()
+    expect(screen.getByText(/ccswitch:\/\/v1\/import/)).toBeInTheDocument()
     expect(
       screen.getByText(/https:\/\/api\.example\.com\/v1/)
     ).toBeInTheDocument()
-    expect(screen.getByText(/sk-active/)).toBeInTheDocument()
+    expect(screen.getAllByText(/sk-active/).length).toBeGreaterThan(0)
+  })
+
+  it('uses the full Chat Completions path when the option is enabled', () => {
+    render(
+      <I18nextProvider i18n={testI18n}>
+        <ClientDetail
+          client={builtinOption('opencode')}
+          ctx={{ ...ctx, useFullOpenAiPath: true }}
+          hasApiKey
+        />
+      </I18nextProvider>
+    )
+
+    expect(
+      screen.getByText(
+        /"baseURL": "https:\/\/api\.example\.com\/v1\/chat\/completions"/
+      )
+    ).toBeInTheDocument()
   })
 
   it('offers one-click CC Switch import for Codex with the active key', () => {
@@ -138,6 +241,50 @@ describe('ClientDetail', () => {
     expect(screen.getByText('Quick import')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Open CC Switch' })).toBeEnabled()
     expect(screen.getByText(/~\/\.codex\/config\.toml/)).toBeInTheDocument()
+  })
+
+  it('shows WorkBuddy import link and full-path models.json configuration', () => {
+    render(
+      <I18nextProvider i18n={testI18n}>
+        <ClientDetail client={builtinOption('workbuddy')} ctx={ctx} hasApiKey />
+      </I18nextProvider>
+    )
+
+    expect(screen.getByRole('heading', { name: 'WorkBuddy' })).toBeVisible()
+    expect(screen.getByText('Quick import')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Open CC Switch' })).toBeEnabled()
+    expect(screen.getByText(/~\/\.workbuddy\/models\.json/)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /"url": "https:\/\/api\.example\.com\/v1\/chat\/completions"/
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /https%3A%2F%2Fapi\.example\.com%2Fv1%2Fchat%2Fcompletions/
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('disables WorkBuddy import when no model is available', () => {
+    render(
+      <I18nextProvider i18n={testI18n}>
+        <ClientDetail
+          client={builtinOption('workbuddy')}
+          ctx={{ ...ctx, model: undefined }}
+          hasApiKey
+        />
+      </I18nextProvider>
+    )
+
+    expect(
+      screen.getByRole('button', { name: 'Open CC Switch' })
+    ).toBeDisabled()
+    expect(
+      screen.getByText(
+        'No available model found. Select a model before importing.'
+      )
+    ).toBeVisible()
   })
 
   it('disables quick import when no API key is available', () => {
@@ -159,6 +306,63 @@ describe('ClientDetail', () => {
         'No enabled API key found. Create or enable one before importing.'
       )
     ).toBeVisible()
+  })
+
+  it('downloads the configuration file with its basename', async () => {
+    const originalCreate = Object.getOwnPropertyDescriptor(
+      URL,
+      'createObjectURL'
+    )
+    const originalRevoke = Object.getOwnPropertyDescriptor(
+      URL,
+      'revokeObjectURL'
+    )
+    const createObjectURL = vi.fn(() => 'blob:config')
+    const revokeObjectURL = vi.fn()
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: revokeObjectURL,
+    })
+    let downloadedFileName = ''
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedFileName = this.download
+      })
+
+    try {
+      render(
+        <I18nextProvider i18n={testI18n}>
+          <ClientDetail
+            client={builtinOption('opencode')}
+            ctx={ctx}
+            hasApiKey
+          />
+        </I18nextProvider>
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Download configuration file' })
+      )
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:config')
+      expect(downloadedFileName).toBe('opencode.json')
+    } finally {
+      if (originalCreate) {
+        Object.defineProperty(URL, 'createObjectURL', originalCreate)
+      } else {
+        Reflect.deleteProperty(URL, 'createObjectURL')
+      }
+      if (originalRevoke) {
+        Object.defineProperty(URL, 'revokeObjectURL', originalRevoke)
+      } else {
+        Reflect.deleteProperty(URL, 'revokeObjectURL')
+      }
+    }
   })
 })
 
@@ -183,6 +387,7 @@ describe('QuickAccess page', () => {
     expect(screen.getByRole('button', { name: 'OpenCode' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Claude Code' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Codex' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'WorkBuddy' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Cherry Studio' })).toBeVisible()
 
     await userEvent.click(screen.getByRole('button', { name: 'Codex' }))
@@ -190,5 +395,78 @@ describe('QuickAccess page', () => {
       expect(screen.getByRole('heading', { name: 'Codex' })).toBeVisible()
     )
     expect(screen.getByText('Quick import')).toBeVisible()
+  })
+
+  it('toggles generated OpenAI-compatible endpoints to the full API path', async () => {
+    renderPage()
+
+    expect(
+      screen.getByText(/"baseURL": "https:\/\/api\.example\.com\/v1"/)
+    ).toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Use full OpenAI API path' })
+    )
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /"baseURL": "https:\/\/api\.example\.com\/v1\/chat\/completions"/
+        )
+      ).toBeInTheDocument()
+    )
+  })
+
+  it('shows the API key dropdown only when multiple enabled keys exist', async () => {
+    const view = renderPage()
+    const select = await screen.findByRole('combobox', { name: 'API Key' })
+    expect(select).toBeVisible()
+    expect(
+      await screen.findByText(/"apiKey": "sk-primary-secret"/)
+    ).toBeInTheDocument()
+
+    await userEvent.click(select)
+    const options = await screen.findAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Primary · sk-primary***',
+      'Backup · sk-backup***',
+    ])
+    expect(
+      screen.queryByRole('option', { name: /Disabled/ })
+    ).not.toBeInTheDocument()
+    view.unmount()
+
+    keyMocks.items = [
+      { id: 1, name: 'Primary', key: 'primary***', status: 1 },
+      { id: 3, name: 'Disabled', key: 'disabled***', status: 2 },
+    ]
+    renderPage()
+    await waitFor(() =>
+      expect(
+        screen.getByText(/"apiKey": "sk-primary-secret"/)
+      ).toBeInTheDocument()
+    )
+    expect(
+      screen.queryByRole('combobox', { name: 'API Key' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('updates the generated configuration after selecting another API key', async () => {
+    renderPage()
+    expect(
+      await screen.findByText(/"apiKey": "sk-primary-secret"/)
+    ).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'API Key' }))
+    await userEvent.click(await screen.findByRole('option', { name: /Backup/ }))
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(/"apiKey": "sk-backup-secret"/)
+      ).toBeInTheDocument()
+    )
+    expect(
+      screen.queryByText(/"apiKey": "sk-primary-secret"/)
+    ).not.toBeInTheDocument()
   })
 })

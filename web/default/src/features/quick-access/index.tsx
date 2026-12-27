@@ -22,14 +22,24 @@ import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { useActiveChatKey } from '@/features/chat/hooks/use-active-chat-key'
+import { Switch } from '@/components/ui/switch'
 import { useChatPresets } from '@/features/chat/hooks/use-chat-presets'
 import { getUserModels } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { ClientDetail } from './components/client-detail'
 import { getClientIcon } from './components/client-icon'
+import { useQuickAccessKeys } from './hooks/use-quick-access-keys'
 import {
   BUILTIN_CLIENTS,
   type ClientOption,
@@ -39,7 +49,12 @@ import {
 export function QuickAccess() {
   const { t } = useTranslation()
   const { chatPresets, serverAddress } = useChatPresets()
-  const { data: activeKey } = useActiveChatKey(true, true)
+  const {
+    keyOptions,
+    selectedKeyId,
+    selectKey,
+    apiKey: activeKey,
+  } = useQuickAccessKeys()
   const { data: modelsData } = useQuery({
     queryKey: ['user-models-quick-access'],
     queryFn: async () => requireServerSuccess(await getUserModels()),
@@ -54,7 +69,11 @@ export function QuickAccess() {
       builtin,
     }))
     const presets: ClientOption[] = chatPresets
-      .filter((preset) => preset.type !== 'fluent')
+      .filter(
+        (preset) =>
+          preset.type !== 'fluent' &&
+          preset.url.trim().toLowerCase() !== 'ccswitch'
+      )
       .map((preset) => ({
         id: `preset:${preset.id}`,
         name: preset.name,
@@ -65,14 +84,16 @@ export function QuickAccess() {
   }, [chatPresets])
 
   const [selectedId, setSelectedId] = useState('builtin:opencode')
+  const [useFullOpenAiPath, setUseFullOpenAiPath] = useState(false)
   const selected =
     clients.find((client) => client.id === selectedId) ?? clients[0] ?? null
 
-  const apiKey = activeKey?.trim() ?? ''
+  const apiKey = activeKey.trim()
   const ctx: QuickAccessContext = {
     serverAddress,
     apiKey,
     model: modelsData?.data?.[0],
+    useFullOpenAiPath,
   }
 
   return (
@@ -85,6 +106,75 @@ export function QuickAccess() {
               'Connect developer tools and chat clients to this service. Pick a client to see how to set it up.'
             )}
           </p>
+
+          {keyOptions.length > 1 ? (
+            <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4'>
+              <div className='space-y-1'>
+                <Label
+                  htmlFor='quick-access-api-key'
+                  className='text-sm font-medium'
+                >
+                  {t('API Key')}
+                </Label>
+                <p className='text-muted-foreground text-xs'>
+                  {t(
+                    'Choose which API key to use in the generated configurations.'
+                  )}
+                </p>
+              </div>
+              <Select
+                items={keyOptions.map((option) => ({
+                  value: String(option.id),
+                  label: option.label,
+                }))}
+                value={
+                  selectedKeyId != null ? String(selectedKeyId) : undefined
+                }
+                onValueChange={(value) => {
+                  if (value != null) selectKey(Number(value))
+                }}
+              >
+                <SelectTrigger
+                  id='quick-access-api-key'
+                  className='w-full sm:w-64'
+                  aria-label={t('API Key')}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    {keyOptions.map((option) => (
+                      <SelectItem key={option.id} value={String(option.id)}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+
+          <div className='flex items-start justify-between gap-4 rounded-lg border p-4'>
+            <div className='space-y-1'>
+              <Label
+                htmlFor='quick-access-full-openai-path'
+                className='text-sm font-medium'
+              >
+                {t('Use full OpenAI API path')}
+              </Label>
+              <p className='text-muted-foreground text-xs'>
+                {t(
+                  'Generate /v1/chat/completions instead of /v1 for OpenAI-compatible clients that do not append the path automatically.'
+                )}
+              </p>
+            </div>
+            <Switch
+              id='quick-access-full-openai-path'
+              checked={useFullOpenAiPath}
+              onCheckedChange={setUseFullOpenAiPath}
+              aria-label={t('Use full OpenAI API path')}
+            />
+          </div>
 
           <div>
             <h2 className='text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase'>

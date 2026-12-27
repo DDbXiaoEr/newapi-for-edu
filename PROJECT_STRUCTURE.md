@@ -2344,6 +2344,8 @@ newapi_2_-edu/
 │   │   │   │   │   ├── components/
 │   │   │   │   │   │   ├── client-detail.tsx
 │   │   │   │   │   │   ├── client-icon.tsx
+│   │   │   │   │   ├── hooks/
+│   │   │   │   │   │   ├── use-quick-access-keys.ts
 │   │   │   │   │   ├── lib/
 │   │   │   │   │   │   ├── clients.ts
 │   │   │   │   │   ├── index.tsx

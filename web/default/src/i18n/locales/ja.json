@@ -7236,6 +7236,15 @@
     "Peak date range requires a start date.": "ピーク日付範囲には開始日が必要です。",
     "Off-peak date range requires a start date.": "オフピーク日付範囲には開始日が必要です。",
     "Enter dates in YYYY-MM-DD format.": "日付は YYYY-MM-DD 形式で入力してください。",
-    "End date must not be before start date.": "終了日は開始日より前にできません。"
+    "End date must not be before start date.": "終了日は開始日より前にできません。",
+    "WorkBuddy is Tencent's desktop AI agent for everyday work. Import it into CC Switch in one click with the full Chat Completions endpoint, or add an OpenAI-compatible custom model in its models.json file.": "WorkBuddy は Tencent の日常業務向けデスクトップ AI エージェントです。完全な Chat Completions エンドポイントで CC Switch にワンクリックでインポートするか、models.json に OpenAI 互換のカスタムモデルを追加できます。",
+    "Use full OpenAI API path": "完全な OpenAI API パスを使用",
+    "Generate /v1/chat/completions instead of /v1 for OpenAI-compatible clients that do not append the path automatically.": "パスを自動補完しない OpenAI 互換クライアント向けに、/v1 ではなく /v1/chat/completions を生成します。",
+    "Manual configuration": "手動設定",
+    "Generated link": "生成されたリンク",
+    "Import link": "インポートリンク",
+    "Download configuration file": "設定ファイルをダウンロード",
+    "No available model found. Select a model before importing.": "利用可能なモデルが見つかりません。インポートする前にモデルを選択してください。",
+    "Choose which API key to use in the generated configurations.": "生成される設定で使用する API キーを選択してください。"
   }
 }

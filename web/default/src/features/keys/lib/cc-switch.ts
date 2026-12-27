@@ -16,7 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-export type CCSwitchApp = 'claude' | 'codex' | 'gemini'
+export type CCSwitchApp =
+  | 'claude'
+  | 'codex'
+  | 'gemini'
+  | 'opencode'
+  | 'workbuddy'
 
 /**
  * Reads the server address the console is configured to talk to, falling back
@@ -45,15 +50,15 @@ export type BuildCCSwitchImportUrlParams = {
 
 /**
  * Builds a `ccswitch://` deeplink that imports the given provider into CC
- * Switch. Codex expects the OpenAI-compatible base URL with a `/v1` suffix,
- * while Claude and Gemini point at the service root.
+ * Switch. Codex and OpenCode expect the OpenAI-compatible base URL with a
+ * `/v1` suffix, WorkBuddy expects the full Chat Completions endpoint, while
+ * Claude and Gemini point at the service root.
  */
 export function buildCCSwitchImportUrl(
   params: BuildCCSwitchImportUrlParams
 ): string {
-  const serverAddress = params.serverAddress || ''
-  const endpoint =
-    params.app === 'codex' ? `${serverAddress}/v1` : serverAddress
+  const serverAddress = (params.serverAddress || '').replace(/\/+$/, '')
+  const endpoint = resolveCCSwitchEndpoint(params.app, serverAddress)
   const searchParams = new URLSearchParams()
   searchParams.set('resource', 'provider')
   searchParams.set('app', params.app)
@@ -66,4 +71,10 @@ export function buildCCSwitchImportUrl(
   searchParams.set('homepage', serverAddress)
   searchParams.set('enabled', 'true')
   return `ccswitch://v1/import?${searchParams.toString()}`
+}
+
+function resolveCCSwitchEndpoint(app: string, serverAddress: string): string {
+  if (app === 'workbuddy') return `${serverAddress}/v1/chat/completions`
+  if (app === 'codex' || app === 'opencode') return `${serverAddress}/v1`
+  return serverAddress
 }

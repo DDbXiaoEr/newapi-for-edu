@@ -7236,6 +7236,15 @@
     "Peak date range requires a start date.": "高峰日期範圍需要填寫開始日期。",
     "Off-peak date range requires a start date.": "谷價日期範圍需要填寫開始日期。",
     "Enter dates in YYYY-MM-DD format.": "請使用 YYYY-MM-DD 格式輸入日期。",
-    "End date must not be before start date.": "結束日期不能早於開始日期。"
+    "End date must not be before start date.": "結束日期不能早於開始日期。",
+    "WorkBuddy is Tencent's desktop AI agent for everyday work. Import it into CC Switch in one click with the full Chat Completions endpoint, or add an OpenAI-compatible custom model in its models.json file.": "WorkBuddy 是騰訊推出的桌面 AI 智慧代理，適合日常辦公。可透過完整 Chat Completions 位址一鍵匯入 CC Switch，或在 models.json 中新增 OpenAI 相容的自訂模型。",
+    "Use full OpenAI API path": "使用完整 OpenAI API 路徑",
+    "Generate /v1/chat/completions instead of /v1 for OpenAI-compatible clients that do not append the path automatically.": "為不會自動補全路徑的 OpenAI 相容用戶端產生 /v1/chat/completions 而不是 /v1。",
+    "Manual configuration": "手動設定",
+    "Generated link": "產生的連結",
+    "Import link": "匯入連結",
+    "Download configuration file": "下載設定檔",
+    "No available model found. Select a model before importing.": "找不到可用模型，請先選擇模型再匯入。",
+    "Choose which API key to use in the generated configurations.": "選擇產生的設定中使用的 API 金鑰。"
   }
 }
