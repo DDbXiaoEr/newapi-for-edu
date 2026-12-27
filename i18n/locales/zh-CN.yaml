@@ -42,6 +42,7 @@ auth.access_token_scope_denied: "访问令牌缺少所需权限：{{.Scope}}"
 auth.access_token_limit: "最多可创建 {{.Count}} 个访问令牌"
 auth.client_ip_unresolved: "无法解析客户端 IP 地址"
 auth.token_ip_not_allowed: "您的 IP 不在令牌允许访问的列表中"
+auth.root_login_master_only: "Root 用户只能通过主节点登录"
 
 # Token messages
 token.name_too_long: "令牌名称过长"

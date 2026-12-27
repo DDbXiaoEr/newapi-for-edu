@@ -431,6 +431,54 @@ func TestIndependentRedisAuthVersionAdvanceConvergesAfterCacheTTL(t *testing.T) 
 	assert.ErrorIs(t, err, ErrLoginSessionRevoked)
 }
 
+func TestRootLoginIsBlockedOnSlaveNode(t *testing.T) {
+	useTestSessionSecret(t)
+	previousMaster := common.IsMasterNode
+	t.Cleanup(func() { common.IsMasterNode = previousMaster })
+	user := setupAuthSessionTestDB(t)
+	require.NoError(t, model.DB.Model(user).Update("role", common.RoleRootUser).Error)
+
+	common.IsMasterNode = false
+	_, err := CreateLoginSession(user.Id, "password", "127.0.0.1", "slave")
+	assert.ErrorIs(t, err, ErrRootLoginMasterOnly)
+	var count int64
+	require.NoError(t, model.DB.Model(&model.UserSession{}).Where("user_id = ?", user.Id).Count(&count).Error)
+	assert.Zero(t, count, "rejected root login must not persist a session")
+
+	common.IsMasterNode = true
+	bundle, err := CreateLoginSession(user.Id, "password", "127.0.0.1", "master")
+	require.NoError(t, err)
+
+	common.IsMasterNode = false
+	_, _, err = RefreshLoginSession(bundle.RefreshToken, bundle.Session.SID, "127.0.0.1", "slave")
+	assert.ErrorIs(t, err, ErrRootLoginMasterOnly)
+
+	common.IsMasterNode = true
+	refreshed, _, err := RefreshLoginSession(bundle.RefreshToken, bundle.Session.SID, "127.0.0.1", "master")
+	require.NoError(t, err, "a refresh rejected on a slave must not rotate the refresh token")
+	assert.NotEmpty(t, refreshed.AccessToken)
+}
+
+func TestNonRootLoginAllowedOnSlaveNode(t *testing.T) {
+	useTestSessionSecret(t)
+	previousMaster := common.IsMasterNode
+	t.Cleanup(func() { common.IsMasterNode = previousMaster })
+	user := setupAuthSessionTestDB(t)
+	common.IsMasterNode = false
+	_, err := CreateLoginSession(user.Id, "password", "127.0.0.1", "slave")
+	require.NoError(t, err, "common users may still log in on a slave node")
+
+	admin := &model.User{
+		Username: "slave-admin", Password: "unused-password-hash", Role: common.RoleAdminUser,
+		Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1, AffCode: "slave-admin-aff",
+	}
+	require.NoError(t, model.DB.Create(admin).Error)
+	bundle, err := CreateLoginSession(admin.Id, "password", "127.0.0.1", "slave")
+	require.NoError(t, err, "administrators may still log in on a slave node")
+	_, _, err = RefreshLoginSession(bundle.RefreshToken, bundle.Session.SID, "127.0.0.1", "slave")
+	require.NoError(t, err)
+}
+
 func TestUserAuthVersionInvalidatesExistingSession(t *testing.T) {
 	useTestSessionSecret(t)
 	user := setupAuthSessionTestDB(t)

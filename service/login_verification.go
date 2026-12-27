@@ -50,6 +50,9 @@ func StartLoginVerification(user *model.User, loginMethod string, migration *Leg
 	if err != nil {
 		return nil, err
 	}
+	if err := ensureLoginNodeAllowed(state.Role); err != nil {
+		return nil, err
+	}
 	if state.Status != common.UserStatusEnabled || state.AuthVersion != user.AuthVersion {
 		return nil, model.ErrUserSessionInactive
 	}
@@ -99,6 +102,9 @@ func RequireLoginVerification(token, method string) (*LoginVerification, error) 
 	}
 	state, err := model.GetUserVerificationState(flow.UserId)
 	if err != nil {
+		return nil, err
+	}
+	if err := ensureLoginNodeAllowed(state.Role); err != nil {
 		return nil, err
 	}
 	if state.Status != common.UserStatusEnabled || state.AuthVersion != payload.AuthVersion {
@@ -160,6 +166,9 @@ func CompleteLoginVerification(token string, verification *LoginVerification, me
 		var payload loginFlowPayload
 		if flow.Id != verification.Flow.Id || common.UnmarshalJsonStr(flow.Payload, &payload) != nil || payload != verification.payload {
 			return model.ErrAuthFlowInvalid
+		}
+		if err := ensureLoginNodeAllowed(state.Role); err != nil {
+			return err
 		}
 		if err := requireLoginVerificationMethod(state, method); err != nil {
 			return err

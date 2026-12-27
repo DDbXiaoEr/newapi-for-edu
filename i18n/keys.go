@@ -46,6 +46,7 @@ const (
 	MsgAuthAccessTokenLimit      = "auth.access_token_limit"
 	MsgAuthClientIPUnresolved    = "auth.client_ip_unresolved"
 	MsgAuthTokenIPNotAllowed     = "auth.token_ip_not_allowed"
+	MsgAuthRootLoginMasterOnly   = "auth.root_login_master_only"
 )
 
 // Token related messages

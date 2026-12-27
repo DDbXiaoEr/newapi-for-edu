@@ -42,6 +42,7 @@ auth.access_token_scope_denied: "存取權杖缺少所需權限：{{.Scope}}"
 auth.access_token_limit: "最多可建立 {{.Count}} 個存取權杖"
 auth.client_ip_unresolved: "無法解析用戶端 IP 位址"
 auth.token_ip_not_allowed: "您的 IP 不在令牌允許存取的清單中"
+auth.root_login_master_only: "Root 使用者只能透過主節點登入"
 
 # Token messages
 token.name_too_long: "令牌名稱過長"

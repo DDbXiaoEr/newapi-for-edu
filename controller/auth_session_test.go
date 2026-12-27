@@ -81,12 +81,19 @@ func TestWriteAuthSessionErrorMapsSessionGrowthLimits(t *testing.T) {
 			expectedStatus: http.StatusTooManyRequests,
 			expectedCode:   "AUTH_SESSION_ISSUANCE_LIMIT",
 		},
+		{
+			name:           "root login master only",
+			err:            service.ErrRootLoginMasterOnly,
+			expectedStatus: http.StatusForbidden,
+			expectedCode:   "ROOT_LOGIN_MASTER_ONLY",
+		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, "/api/user/auth/refresh", nil)
 			writeAuthSessionError(c, test.err)
 
 			assert.Equal(t, test.expectedStatus, recorder.Code)

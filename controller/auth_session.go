@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
@@ -172,7 +174,11 @@ func writeAuthSessionError(c *gin.Context, err error) {
 		// failure is indistinguishable from the client side.
 		logger.LogError(c.Request.Context(), fmt.Sprintf("auth session internal error (%s %s): %v", c.Request.Method, c.Request.URL.Path, err))
 	}
-	c.JSON(status, gin.H{"success": false, "code": code, "message": http.StatusText(status)})
+	message := http.StatusText(status)
+	if errors.Is(err, service.ErrRootLoginMasterOnly) {
+		message = common.TranslateMessage(c, i18n.MsgAuthRootLoginMasterOnly)
+	}
+	c.JSON(status, gin.H{"success": false, "code": code, "message": message})
 }
 
 func setAuthNoStore(c *gin.Context) {

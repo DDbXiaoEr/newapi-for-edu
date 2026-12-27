@@ -41,6 +41,7 @@ auth.access_token_scope_denied: "The access token lacks the required permission:
 auth.access_token_limit: "You can create at most {{.Count}} access tokens"
 auth.client_ip_unresolved: "Unable to resolve the client IP address"
 auth.token_ip_not_allowed: "Your IP address is not on this token's allowlist"
+auth.root_login_master_only: "Root user can only log in through a master node"
 
 # Token messages
 token.name_too_long: "Token name is too long"

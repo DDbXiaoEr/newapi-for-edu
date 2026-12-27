@@ -113,6 +113,9 @@ func writeSecurityOperationError(c *gin.Context, err error) {
 		code, message = "PASSKEY_NOT_FOUND", "No Passkey is registered."
 	case errors.Is(err, model.ErrAuthFlowInvalid), errors.Is(err, model.ErrAuthFlowExpired), errors.Is(err, model.ErrAuthFlowConsumed):
 		code, message = "AUTH_FLOW_INVALID", "Verification flow expired"
+	case errors.Is(err, service.ErrRootLoginMasterOnly):
+		status = http.StatusForbidden
+		code, message = "ROOT_LOGIN_MASTER_ONLY", i18n.T(c, i18n.MsgAuthRootLoginMasterOnly)
 	case errors.Is(err, model.ErrUserSessionInvalid), errors.Is(err, model.ErrUserSessionInactive):
 		writeAuthSessionError(c, service.ErrAuthTokenInvalid)
 		return

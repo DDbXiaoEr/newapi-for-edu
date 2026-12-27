@@ -28,7 +28,17 @@ var (
 	ErrLoginSessionMismatch = errors.New("login session does not match the expected session")
 	ErrRefreshTokenInvalid  = errors.New("refresh token is invalid")
 	ErrRefreshRace          = errors.New("refresh token was already rotated")
+	ErrRootLoginMasterOnly  = errors.New("root user can only log in on master nodes")
 )
+
+// ensureLoginNodeAllowed blocks the root user from logging in on slave nodes.
+// Non-master nodes still serve regular users and relay traffic.
+func ensureLoginNodeAllowed(role int) error {
+	if !common.IsMasterNode && role == common.RoleRootUser {
+		return ErrRootLoginMasterOnly
+	}
+	return nil
+}
 
 type LoginSessionView struct {
 	SID          string `json:"sid"`
@@ -63,6 +73,9 @@ func CreateLoginSessionAtAuthVersion(userID int, expectedAuthVersion int64, logi
 func createLoginSession(userID int, expectedAuthVersion int64, loginMethod, ip, userAgent string) (*AuthBundle, error) {
 	user, err := model.GetUserCache(userID)
 	if err != nil {
+		return nil, err
+	}
+	if err := ensureLoginNodeAllowed(user.Role); err != nil {
 		return nil, err
 	}
 	if user.Status != common.UserStatusEnabled || user.AuthVersion <= 0 {
@@ -253,8 +266,14 @@ func RefreshLoginSession(rawRefreshToken, expectedSID, ip, userAgent string) (*A
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := ensureLoginNodeAllowed(userCache.Role); err != nil {
+		return nil, nil, err
+	}
 	currentUser, err := model.GetSelfUserById(session.UserID)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := ensureLoginNodeAllowed(currentUser.Role); err != nil {
 		return nil, nil, err
 	}
 	if userCache.Status != common.UserStatusEnabled || userCache.AuthVersion != session.UserAuthVersion ||
@@ -474,6 +493,8 @@ func authSessionErrorCode(err error) (int, string) {
 		return http.StatusUnauthorized, "AUTH_TOKEN_EXPIRED"
 	case errors.Is(err, ErrLoginSessionRevoked):
 		return http.StatusUnauthorized, "AUTH_SESSION_REVOKED"
+	case errors.Is(err, ErrRootLoginMasterOnly):
+		return http.StatusForbidden, "ROOT_LOGIN_MASTER_ONLY"
 	case errors.Is(err, ErrRefreshTokenInvalid), errors.Is(err, ErrAuthTokenInvalid):
 		return http.StatusUnauthorized, "AUTH_UNAUTHORIZED"
 	default:

@@ -18,6 +18,8 @@ import (
 
 	"github.com/QuantumNous/new-api/pkg/testdb"
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
 
@@ -129,6 +131,41 @@ func TestLoginLocalPasswordSuccessSkipsLDAP(t *testing.T) {
 	if !common.ValidatePasswordAndHash("old-password", storedUser.Password) {
 		t.Fatalf("expected stored password hash to remain unchanged")
 	}
+}
+
+func TestLoginRejectsRootUserOnSlaveNode(t *testing.T) {
+	db := setupLoginControllerTestDB(t)
+	user := seedLoginUser(t, db, "root-slave", "old-password", common.UserStatusEnabled)
+	require.NoError(t, db.Model(user).Update("role", common.RoleRootUser).Error)
+	require.NoError(t, db.Create(&model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
+
+	previousMaster := common.IsMasterNode
+	common.IsMasterNode = false
+	t.Cleanup(func() { common.IsMasterNode = previousMaster })
+
+	recorder, _ := performLoginRequest(t, `{"username":"root-slave","password":"old-password"}`)
+	assert.Equal(t, http.StatusForbidden, recorder.Code, recorder.Body.String())
+	var rejected struct {
+		Success bool   `json:"success"`
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &rejected))
+	assert.False(t, rejected.Success)
+	assert.Equal(t, "ROOT_LOGIN_MASTER_ONLY", rejected.Code)
+	var flowCount int64
+	require.NoError(t, db.Model(&model.AuthFlow{}).Count(&flowCount).Error)
+	assert.Zero(t, flowCount, "root login on a slave must be rejected before a 2FA challenge is created")
+
+	require.NoError(t, db.Where("user_id = ?", user.Id).Delete(&model.TwoFA{}).Error)
+	common.IsMasterNode = true
+	recorder, _ = performLoginRequest(t, `{"username":"root-slave","password":"old-password"}`)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	var accepted struct {
+		Success bool `json:"success"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &accepted))
+	assert.True(t, accepted.Success)
 }
 
 func TestLoginLocalPasswordMismatchDoesNotCallLDAPWhenDisabled(t *testing.T) {
