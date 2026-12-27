@@ -173,7 +173,7 @@ export function Pricing() {
               {t('Model Square')}
             </h1>
             <p className='text-muted-foreground/80 mt-3 text-sm sm:mt-4 sm:text-base'>
-              {t('This site currently has {{count}} models enabled', {
+              {t('Current user has {{count}} models available', {
                 count: models?.length || 0,
               })}
             </p>
