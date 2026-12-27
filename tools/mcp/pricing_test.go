@@ -106,6 +106,56 @@ func TestApplyPriceUpdateExpressionMode(t *testing.T) {
 	assert.NotContains(t, draft, "ModelRatio")
 }
 
+func TestApplyPriceUpdatePeakFallback(t *testing.T) {
+	draft := model.PricingValues{
+		"billing_setting.billing_mode": billing_setting.BillingModeTieredExpr,
+		"billing_setting.billing_expr": "peak() ? tier(\"peak\", p * 3) : tier(\"off_peak\", p * 2)",
+	}
+	err := applyPriceUpdate(draft, priceUpdate{PeakFallback: stringPtr(billing_setting.PeakFallbackPeak)})
+	require.NoError(t, err)
+	assert.Equal(t, billing_setting.PeakFallbackPeak, draft[billing_setting.PeakFallbackOption])
+
+	draft2 := model.PricingValues{
+		"billing_setting.billing_mode":     billing_setting.BillingModeTieredExpr,
+		billing_setting.PeakFallbackOption: billing_setting.PeakFallbackPeak,
+	}
+	err = applyPriceUpdate(draft2, priceUpdate{PeakFallback: stringPtr("")})
+	require.NoError(t, err)
+	assert.NotContains(t, draft2, billing_setting.PeakFallbackOption)
+
+	err = applyPriceUpdate(draft, priceUpdate{PeakFallback: stringPtr("mid")})
+	require.Error(t, err)
+
+	err = applyPriceUpdate(draft, priceUpdate{
+		ModelPrice:   floatPtr(0.04),
+		PeakFallback: stringPtr(billing_setting.PeakFallbackPeak),
+	})
+	require.Error(t, err)
+}
+
+func TestPriceUpdateSchemaIncludesPeakFallback(t *testing.T) {
+	properties, ok := priceUpdateSchema()["properties"].(map[string]any)
+	require.True(t, ok)
+	fallback, ok := properties["peak_fallback"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, []string{
+		billing_setting.PeakFallbackPeak,
+		billing_setting.PeakFallbackOffPeak,
+		"",
+	}, fallback["enum"])
+}
+
+func TestPeakScheduleSchemaAndDefaults(t *testing.T) {
+	properties, ok := peakScheduleUpdateSchema()["properties"].(map[string]any)
+	require.True(t, ok)
+	for _, field := range []string{"reset", "enabled", "timezone", "periods", "off_peak_date_ranges"} {
+		assert.Contains(t, properties, field)
+	}
+	view := peakScheduleView()
+	assert.Equal(t, true, view["enabled"])
+	assert.Equal(t, "Asia/Shanghai", view["timezone"])
+}
+
 func TestPricingIsUnset(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -184,5 +234,12 @@ func TestServerInitializeAndToolsList(t *testing.T) {
 		names = append(names, item.Name)
 		assert.NotEmpty(t, item.InputSchema)
 	}
-	assert.ElementsMatch(t, []string{"list_unpriced_models", "set_model_prices", "update_model_price", "get_model_pricing"}, names)
+	assert.ElementsMatch(t, []string{
+		"list_unpriced_models",
+		"set_model_prices",
+		"update_model_price",
+		"get_model_pricing",
+		"get_peak_schedule",
+		"update_peak_schedule",
+	}, names)
 }

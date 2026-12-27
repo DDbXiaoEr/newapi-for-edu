@@ -7245,6 +7245,8 @@
     "Import link": "Liên kết nhập",
     "Download configuration file": "Tải xuống tệp cấu hình",
     "No available model found. Select a model before importing.": "Không tìm thấy mô hình khả dụng. Hãy chọn mô hình trước khi nhập.",
-    "Choose which API key to use in the generated configurations.": "Chọn khóa API để sử dụng trong các cấu hình được tạo."
+    "Choose which API key to use in the generated configurations.": "Chọn khóa API để sử dụng trong các cấu hình được tạo.",
+    "Rule evaluation flow": "Sơ đồ thứ tự áp dụng quy tắc",
+    "Not matched, continue to next rule": "Không khớp, chuyển sang quy tắc tiếp theo"
   }
 }

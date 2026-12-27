@@ -64,6 +64,22 @@ export type VisualBillingDocument = {
   root: VisualPricingNode
   imageCount?: boolean
 }
+/**
+ * Flatten the top-level if/else-if chain into ordered rules ending with its
+ * fallback node. Nested branches remain inside each rule's matched subtree.
+ */
+export function flattenVisualPricingRules(
+  node: VisualPricingNode
+): VisualPricingNode[] {
+  const rules: VisualPricingNode[] = []
+  let current = node
+  while (current.kind === 'branch') {
+    rules.push(current)
+    current = current.no
+  }
+  rules.push(current)
+  return rules
+}
 export type VisualBillingIssue = { id: string; message: string }
 export type VisualBillingSerialization =
   | { ok: true; source: string }

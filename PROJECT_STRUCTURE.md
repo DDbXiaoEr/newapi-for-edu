@@ -1376,6 +1376,8 @@ newapi_2_-edu/
 │   ├── mcp/
 │   │   ├── bootstrap.go
 │   │   ├── main.go
+│   │   ├── peak_schedule.go
+│   │   ├── peak_schedule_test.go
 │   │   ├── pricing.go
 │   │   ├── pricing_test.go
 │   │   ├── server.go
@@ -2641,6 +2643,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── model-ratio-visual-editor.tsx
 │   │   │   │   │   │   ├── price-change-diff.tsx
 │   │   │   │   │   │   ├── pricing-format.ts
+│   │   │   │   │   │   ├── pricing-rule-flow.tsx
 │   │   │   │   │   │   ├── pricing-issues.ts
 │   │   │   │   │   │   ├── ratio-settings-card.tsx
 │   │   │   │   │   │   ├── request-simulation.tsx

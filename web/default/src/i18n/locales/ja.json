@@ -7245,6 +7245,8 @@
     "Import link": "インポートリンク",
     "Download configuration file": "設定ファイルをダウンロード",
     "No available model found. Select a model before importing.": "利用可能なモデルが見つかりません。インポートする前にモデルを選択してください。",
-    "Choose which API key to use in the generated configurations.": "生成される設定で使用する API キーを選択してください。"
+    "Choose which API key to use in the generated configurations.": "生成される設定で使用する API キーを選択してください。",
+    "Rule evaluation flow": "ルール適用順序フロー",
+    "Not matched, continue to next rule": "一致しないため、次のルールへ進む"
   }
 }

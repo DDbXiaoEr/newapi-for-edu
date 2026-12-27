@@ -7245,6 +7245,8 @@
     "Import link": "Ссылка импорта",
     "Download configuration file": "Скачать файл конфигурации",
     "No available model found. Select a model before importing.": "Доступные модели не найдены. Выберите модель перед импортом.",
-    "Choose which API key to use in the generated configurations.": "Выберите API-ключ для использования в созданных конфигурациях."
+    "Choose which API key to use in the generated configurations.": "Выберите API-ключ для использования в созданных конфигурациях.",
+    "Rule evaluation flow": "Схема порядка применения правил",
+    "Not matched, continue to next rule": "Не совпало, перейти к следующему правилу"
   }
 }

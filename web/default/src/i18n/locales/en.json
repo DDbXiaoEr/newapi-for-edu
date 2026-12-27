@@ -7303,6 +7303,8 @@
     "Import link": "Import link",
     "Download configuration file": "Download configuration file",
     "No available model found. Select a model before importing.": "No available model found. Select a model before importing.",
-    "Choose which API key to use in the generated configurations.": "Choose which API key to use in the generated configurations."
+    "Choose which API key to use in the generated configurations.": "Choose which API key to use in the generated configurations.",
+    "Rule evaluation flow": "Rule evaluation flow",
+    "Not matched, continue to next rule": "Not matched, continue to next rule"
   }
 }

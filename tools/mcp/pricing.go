@@ -34,6 +34,7 @@ type priceUpdate struct {
 
 	BillingMode       *string           `json:"billing_mode,omitempty"`
 	BillingExpr       *string           `json:"billing_expr,omitempty"`
+	PeakFallback      *string           `json:"peak_fallback,omitempty"`
 	PluginBillingExpr map[string]string `json:"plugin_billing_expr,omitempty"`
 }
 
@@ -43,7 +44,8 @@ func (p priceUpdate) hasOtherFields() bool {
 		p.AudioRatio != nil || p.AudioCompletionRatio != nil ||
 		p.InputPricePerMillion != nil || p.OutputPricePerMillion != nil ||
 		p.CacheReadPricePerMillion != nil || p.CacheWritePricePerMillion != nil ||
-		p.BillingMode != nil || p.BillingExpr != nil || p.PluginBillingExpr != nil
+		p.BillingMode != nil || p.BillingExpr != nil || p.PeakFallback != nil ||
+		p.PluginBillingExpr != nil
 }
 
 func (p priceUpdate) hasRatioFields() bool {
@@ -111,7 +113,12 @@ func priceUpdateSchema() map[string]any {
 			},
 			"billing_expr": map[string]any{
 				"type":        "string",
-				"description": "表达式计费公式（billing_mode 未指定时自动切换为 tiered_expr）。",
+				"description": "表达式计费公式（billing_mode 未指定时自动切换为 tiered_expr）。峰谷定价可使用 peak() / !peak() 分支，例如 peak() ? tier(\"peak\", p * 3 + c * 9) : tier(\"off_peak\", p * 1.5 + c * 4.5)。",
+			},
+			"peak_fallback": map[string]any{
+				"type":        "string",
+				"enum":        []string{billing_setting.PeakFallbackPeak, billing_setting.PeakFallbackOffPeak, ""},
+				"description": "仅适用于 tiered_expr 且使用 peak() 的模型：全局峰谷计费关闭时使用的价格，peak=峰价，off_peak=谷价（默认）；传空字符串清除该模型设置。",
 			},
 			"plugin_billing_expr": map[string]any{
 				"type":                 "object",
@@ -137,7 +144,7 @@ func (s *server) registerPricingTools() {
 	})
 	s.addTool(&tool{
 		Name:        "set_model_prices",
-		Description: "批量设置或更新模型价格，所有条目在同一事务中提交，任一模型校验失败则全部回滚。支持按百万 token 美元价格（input/output/cache_read/cache_write_price_per_million）自动换算倍率，也支持直接设置 model_ratio、completion_ratio、model_price 或 billing_expr。只传需要修改的字段时会保留该模型其他已配置定价字段。",
+		Description: "批量设置或更新模型价格，所有条目在同一事务中提交，任一模型校验失败则全部回滚。支持按百万 token 美元价格（input/output/cache_read/cache_write_price_per_million）自动换算倍率，也支持直接设置 model_ratio、completion_ratio、model_price、billing_expr 或 peak_fallback（峰谷关闭时的模型兜底价格）。只传需要修改的字段时会保留该模型其他已配置定价字段。",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -444,6 +451,16 @@ func applyPriceUpdate(draft model.PricingValues, update priceUpdate) error {
 	if explicitRatioMode && update.BillingExpr != nil {
 		return errors.New("billing_expr cannot be combined with billing_mode=ratio")
 	}
+	if update.PeakFallback != nil && (hasFixedPrice || hasRatioFields || explicitRatioMode) {
+		return errors.New("peak_fallback only applies to tiered_expr billing expressions")
+	}
+	peakFallback := ""
+	if update.PeakFallback != nil {
+		peakFallback = strings.TrimSpace(*update.PeakFallback)
+		if peakFallback != "" && peakFallback != billing_setting.PeakFallbackPeak && peakFallback != billing_setting.PeakFallbackOffPeak {
+			return fmt.Errorf("invalid peak_fallback %q: must be %q, %q or empty", *update.PeakFallback, billing_setting.PeakFallbackPeak, billing_setting.PeakFallbackOffPeak)
+		}
+	}
 	if update.InputPricePerMillion != nil && update.ModelRatio != nil {
 		return errors.New("input_price_per_million cannot be combined with model_ratio")
 	}
@@ -568,8 +585,8 @@ func applyPriceUpdate(draft model.PricingValues, update priceUpdate) error {
 			draft[key] = *value
 		}
 	} else {
-		// Only non-base fields (billing_mode/expression/plugin expression) or nothing were provided.
-		if !hasExpr && update.BillingMode == nil {
+		// Only non-base fields (billing_mode/expression/peak fallback/plugin expression) or nothing were provided.
+		if !hasExpr && update.BillingMode == nil && update.PeakFallback == nil {
 			return errors.New("no pricing fields provided")
 		}
 		if explicitTiered || update.BillingExpr != nil {
@@ -583,6 +600,14 @@ func applyPriceUpdate(draft model.PricingValues, update priceUpdate) error {
 		if update.BillingExpr != nil {
 			draft["billing_setting.billing_mode"] = billing_setting.BillingModeTieredExpr
 			draft["billing_setting.billing_expr"] = *update.BillingExpr
+		}
+	}
+
+	if update.PeakFallback != nil {
+		if peakFallback == "" {
+			delete(draft, billing_setting.PeakFallbackOption)
+		} else {
+			draft[billing_setting.PeakFallbackOption] = peakFallback
 		}
 	}
 

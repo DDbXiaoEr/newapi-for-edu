@@ -37,6 +37,7 @@ import {
 import { BILLING_VARS } from '@/features/pricing/lib/billing-expr'
 import { formatBillingCondition } from '@/features/pricing/lib/billing-expression/condition-display'
 import {
+  flattenVisualPricingRules,
   visualConditionExpression,
   visualNodeId,
   createEmptyVisualCondition,
@@ -46,6 +47,7 @@ import {
   type VisualCondition,
 } from '@/features/pricing/lib/billing-expression/visual'
 
+import { PricingRuleFlow } from './pricing-rule-flow'
 import { TierPriceFields } from './tier-price-fields'
 import { VisualConditionTree } from './visual-condition-tree'
 
@@ -387,13 +389,7 @@ function RuleConnector() {
 
 function PricingRuleList(props: PricingNodeProps & { prefix: string }) {
   const { t } = useTranslation()
-  const rules: VisualPricingNode[] = []
-  let current = props.node
-  while (current.kind === 'branch') {
-    rules.push(current)
-    current = current.no
-  }
-  rules.push(current)
+  const rules = flattenVisualPricingRules(props.node)
   return (
     <ol aria-label={t('Pricing rules')} className='min-w-0 space-y-1'>
       {rules.map((node, index) => (
@@ -426,21 +422,13 @@ export function VisualBillingDocumentEditor(props: {
   issues: VisualBillingIssue[]
   onChange: (document: VisualBillingDocument) => void
 }) {
-  const { t } = useTranslation()
   return (
     <div className='space-y-3'>
       {props.document.root.kind === 'branch' && (
-        <div
-          role='note'
-          className='bg-muted/30 space-y-1 rounded-lg border px-3 py-2 text-xs'
-        >
-          <p className='font-medium'>{t('How rules are evaluated')}</p>
-          <p className='text-muted-foreground'>
-            {t(
-              'Rules are checked from top to bottom. The first matching condition determines the price. The final fallback applies only when no earlier rule matched.'
-            )}
-          </p>
-        </div>
+        <PricingRuleFlow
+          document={props.document}
+          currency={props.currency}
+        />
       )}
       <PricingRuleList
         imageCount={props.document.imageCount}

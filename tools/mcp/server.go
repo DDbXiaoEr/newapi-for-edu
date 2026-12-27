@@ -58,6 +58,7 @@ type server struct {
 func newServer(in io.Reader, out io.Writer) *server {
 	s := &server{in: in, out: out, tools: make(map[string]*tool)}
 	s.registerPricingTools()
+	s.registerPeakScheduleTools()
 	return s
 }
 
@@ -152,7 +153,7 @@ func (s *server) initializeResult(params json.RawMessage) map[string]any {
 			"name":    "newapi-maintenance-mcp",
 			"version": common.Version,
 		},
-		"instructions": "New API 维护工具（stdio）。可用于查询未设置价格的模型，以及批量或单独设置模型价格。价格单位与后台模型定价保持一致，支持按百万 token 美元价格自动换算倍率。",
+		"instructions": "New API 维护工具（stdio）。可用于查询未设置价格的模型、批量或单独设置模型价格（含 billing_expr 峰谷表达式与 peak_fallback），以及读取和配置全局峰谷时段（get_peak_schedule / update_peak_schedule）。价格单位与后台模型定价保持一致，支持按百万 token 美元价格自动换算倍率。",
 	}
 }
 

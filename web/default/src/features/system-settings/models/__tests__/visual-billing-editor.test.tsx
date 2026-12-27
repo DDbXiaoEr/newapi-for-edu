@@ -367,6 +367,45 @@ test('explains ordered rule logic and the peak/off-peak complement relationship'
   expect(screen.getAllByText('Then charge').length).toBeGreaterThan(0)
 })
 
+test('shows multiple pricing rules as an ordered evaluation flow with a fallback', () => {
+  render(
+    <TieredPricingEditor
+      billingExpr={chainedExpression}
+      requestRuleExpr=''
+      onBillingExprChange={vi.fn()}
+      onRequestRuleExprChange={vi.fn()}
+    />
+  )
+  const flow = screen.getByRole('figure', { name: 'Rule evaluation flow' })
+  const steps = within(flow).getAllByRole('listitem')
+  expect(steps).toHaveLength(4)
+  expect(steps[0]).toHaveTextContent('discount')
+  expect(steps[1]).toHaveTextContent('short')
+  expect(steps[2]).toHaveTextContent('mid')
+  expect(steps[3]).toHaveTextContent('long')
+  expect(steps[0]).toHaveTextContent('Matched')
+  expect(steps[0]).toHaveTextContent('Then charge')
+  expect(steps[0]).toHaveTextContent('Not matched, continue to next rule')
+  expect(steps[3]).toHaveTextContent('Fallback tier')
+  expect(steps[3]).not.toHaveTextContent(
+    'Not matched, continue to next rule'
+  )
+})
+
+test('omits the evaluation flow for a single unconditional tier', () => {
+  render(
+    <TieredPricingEditor
+      billingExpr='tier("base", p * 2 + c * 8)'
+      requestRuleExpr=''
+      onBillingExprChange={vi.fn()}
+      onRequestRuleExprChange={vi.fn()}
+    />
+  )
+  expect(
+    screen.queryByRole('figure', { name: 'Rule evaluation flow' })
+  ).not.toBeInTheDocument()
+})
+
 test('switches the peak condition to a time condition without losing prices', async () => {
   const source =
     'peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)'

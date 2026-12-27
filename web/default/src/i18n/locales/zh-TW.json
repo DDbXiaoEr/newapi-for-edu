@@ -7245,6 +7245,8 @@
     "Import link": "匯入連結",
     "Download configuration file": "下載設定檔",
     "No available model found. Select a model before importing.": "找不到可用模型，請先選擇模型再匯入。",
-    "Choose which API key to use in the generated configurations.": "選擇產生的設定中使用的 API 金鑰。"
+    "Choose which API key to use in the generated configurations.": "選擇產生的設定中使用的 API 金鑰。",
+    "Rule evaluation flow": "規則命中順序流程",
+    "Not matched, continue to next rule": "未命中，繼續判斷下一條規則"
   }
 }

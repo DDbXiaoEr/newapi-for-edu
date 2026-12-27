@@ -17,6 +17,8 @@
 | `set_model_prices` | 批量设置/更新模型价格，单事务原子提交，任一条目失败全部回滚。 |
 | `update_model_price` | 单独更新指定模型的价格，参数与批量工具中的单个条目一致。 |
 | `get_model_pricing` | 查询模型当前已配置（`configured`）与生效（`effective`）定价。 |
+| `get_peak_schedule` | 读取全局峰谷时段配置（总开关、时区、峰时时段、节假日谷价例外）。 |
+| `update_peak_schedule` | 更新全局峰谷时段配置，支持部分更新与 `reset` 恢复默认；`periods`/`off_peak_date_ranges` 传入时整表替换，传 `[]` 清空。 |
 
 价格字段说明：
 
@@ -29,7 +31,11 @@
 - 也可以直接使用后台原生字段：
   - `model_price`（按次固定美元价格）
   - `model_ratio`、`completion_ratio`、`cache_ratio`、`create_cache_ratio`、`image_ratio`、`audio_ratio`、`audio_completion_ratio`
-  - `billing_mode`、`billing_expr`、`plugin_billing_expr`
+  - `billing_mode`、`billing_expr`、`peak_fallback`、`plugin_billing_expr`
+- 峰谷定价：
+  - `billing_expr` 中可使用 `peak()` / `!peak()` 分支，例如 `peak() ? tier("peak", p * 3 + c * 9) : tier("off_peak", p * 1.5 + c * 4.5)`。
+  - `peak_fallback` 用于设置全局峰谷开关关闭时该模型使用的价格（`peak` 或 `off_peak`，默认 `off_peak`；传空字符串清除设置）。
+  - 全局峰谷时段通过 `get_peak_schedule` / `update_peak_schedule` 读取和配置：`enabled`、`timezone`（IANA）、`periods`（`days` 0=周日…6=周六，或 `date_ranges` 指定日期；`start`/`end` 为 `HH:MM`，结束可为 `24:00`，支持跨午夜）、`off_peak_date_ranges`（节假日等强制谷价日期）。
 - 只传需要修改的字段时，会保留该模型其他已配置定价字段；`reset: true` 可重置为系统内置默认价格。
 
 ### 构建运行

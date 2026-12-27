@@ -7245,6 +7245,8 @@
     "Import link": "Lien d'importation",
     "Download configuration file": "Télécharger le fichier de configuration",
     "No available model found. Select a model before importing.": "Aucun modèle disponible trouvé. Sélectionnez un modèle avant l'importation.",
-    "Choose which API key to use in the generated configurations.": "Choisissez la clé API à utiliser dans les configurations générées."
+    "Choose which API key to use in the generated configurations.": "Choisissez la clé API à utiliser dans les configurations générées.",
+    "Rule evaluation flow": "Flux d'évaluation des règles",
+    "Not matched, continue to next rule": "Aucune correspondance, passer à la règle suivante"
   }
 }
