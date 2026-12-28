@@ -429,6 +429,7 @@ export const STATIC_I18N_KEYS = [
   'Japanese',
   'Official Repository',
   'Configuration File',
+  'URL Scheme',
   'Sync from the public upstream metadata repository.',
   'Upload or reference a local configuration file.',
 

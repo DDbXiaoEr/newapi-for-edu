@@ -1358,6 +1358,8 @@ newapi_2_-edu/
 │   ├── payment_stripe.go
 │   ├── payment_waffo.go
 │   ├── payment_waffo_pancake.go
+│   ├── quick_access.go
+│   ├── quick_access_test.go
 │   ├── rate_limit.go
 │   ├── sensitive.go
 │   ├── task_plugin.go
@@ -2347,6 +2349,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── client-detail.tsx
 │   │   │   │   │   │   ├── client-icon.tsx
 │   │   │   │   │   ├── hooks/
+│   │   │   │   │   │   ├── use-quick-access-config.ts
 │   │   │   │   │   │   ├── use-quick-access-keys.ts
 │   │   │   │   │   ├── lib/
 │   │   │   │   │   │   ├── clients.ts
@@ -2539,6 +2542,8 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── settings-page.tsx
 │   │   │   │   │   │   ├── settings-section.tsx
 │   │   │   │   │   ├── content/
+│   │   │   │   │   │   ├── __tests__/
+│   │   │   │   │   │   │   ├── quick-access-settings.test.tsx
 │   │   │   │   │   │   ├── announcements-section.tsx
 │   │   │   │   │   │   ├── api-info-section.tsx
 │   │   │   │   │   │   ├── chat-dialog.tsx
@@ -2549,6 +2554,8 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── faq-section.tsx
 │   │   │   │   │   │   ├── index.tsx
 │   │   │   │   │   │   ├── json-toggle-section.tsx
+│   │   │   │   │   │   ├── quick-access-client-dialog.tsx
+│   │   │   │   │   │   ├── quick-access-settings-section.tsx
 │   │   │   │   │   │   ├── section-registry.tsx
 │   │   │   │   │   │   ├── uptime-kuma-section.tsx
 │   │   │   │   │   │   ├── utils.ts

@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -39,6 +40,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { ClientDetail } from './components/client-detail'
 import { getClientIcon } from './components/client-icon'
+import { useQuickAccessConfig } from './hooks/use-quick-access-config'
 import { useQuickAccessKeys } from './hooks/use-quick-access-keys'
 import {
   BUILTIN_CLIENTS,
@@ -49,11 +51,13 @@ import {
 export function QuickAccess() {
   const { t } = useTranslation()
   const { chatPresets, serverAddress } = useChatPresets()
+  const clientConfigs = useQuickAccessConfig()
   const {
     keyOptions,
     selectedKeyId,
     selectKey,
     apiKey: activeKey,
+    isLoading: keysLoading,
   } = useQuickAccessKeys()
   const { data: modelsData } = useQuery({
     queryKey: ['user-models-quick-access'],
@@ -62,12 +66,32 @@ export function QuickAccess() {
   })
 
   const clients = useMemo<ClientOption[]>(() => {
-    const builtins: ClientOption[] = BUILTIN_CLIENTS.map((builtin) => ({
-      id: `builtin:${builtin.id}`,
-      name: builtin.name,
-      kind: 'builtin',
-      builtin,
-    }))
+    const configured: ClientOption[] = clientConfigs
+      .filter((config) => config.enabled)
+      .map((config): ClientOption | null => {
+        const builtin = BUILTIN_CLIENTS.find(
+          (client) => client.id === config.id
+        )
+        if (builtin) {
+          return {
+            id: `builtin:${builtin.id}`,
+            name: builtin.name,
+            kind: 'builtin',
+            builtin,
+            method: config.method,
+          }
+        }
+        if (config.id.startsWith('custom:') && config.name) {
+          return {
+            id: config.id,
+            name: config.name,
+            kind: 'custom',
+            client: config,
+          }
+        }
+        return null
+      })
+      .filter((client) => client !== null)
     const presets: ClientOption[] = chatPresets
       .filter(
         (preset) =>
@@ -80,13 +104,18 @@ export function QuickAccess() {
         kind: 'preset',
         preset,
       }))
-    return [...builtins, ...presets]
-  }, [chatPresets])
+    return [...configured, ...presets]
+  }, [chatPresets, clientConfigs])
 
   const [selectedId, setSelectedId] = useState('builtin:opencode')
   const [useFullOpenAiPath, setUseFullOpenAiPath] = useState(false)
   const selected =
     clients.find((client) => client.id === selectedId) ?? clients[0] ?? null
+
+  const selectedKeyValue =
+    keyOptions.find((option) => option.id === selectedKeyId) ?? keyOptions[0]
+  const showKeySelector = keyOptions.length > 0
+  const showNoKeyNotice = keyOptions.length === 0 && !keysLoading
 
   const apiKey = activeKey.trim()
   const ctx: QuickAccessContext = {
@@ -107,7 +136,7 @@ export function QuickAccess() {
             )}
           </p>
 
-          {keyOptions.length > 1 ? (
+          {showKeySelector ? (
             <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4'>
               <div className='space-y-1'>
                 <Label
@@ -128,7 +157,7 @@ export function QuickAccess() {
                   label: option.label,
                 }))}
                 value={
-                  selectedKeyId != null ? String(selectedKeyId) : undefined
+                  selectedKeyValue ? String(selectedKeyValue.id) : undefined
                 }
                 onValueChange={(value) => {
                   if (value != null) selectKey(Number(value))
@@ -151,6 +180,19 @@ export function QuickAccess() {
                   </SelectGroup>
                 </SelectContent>
               </Select>
+            </div>
+          ) : null}
+
+          {showNoKeyNotice ? (
+            <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4'>
+              <p className='text-muted-foreground text-sm'>
+                {t(
+                  'No enabled API key found. Create or enable one before generating configurations.'
+                )}
+              </p>
+              <Button size='sm' variant='outline' render={<Link to='/keys' />}>
+                {t('Go to API Keys')}
+              </Button>
             </div>
           ) : null}
 
@@ -208,7 +250,13 @@ export function QuickAccess() {
               ctx={ctx}
               hasApiKey={Boolean(apiKey)}
             />
-          ) : null}
+          ) : (
+            <p className='text-muted-foreground text-sm'>
+              {t(
+                'No clients are enabled. Contact your administrator to configure Quick Access.'
+              )}
+            </p>
+          )}
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

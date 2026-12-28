@@ -45,6 +45,19 @@ vi.mock('@/features/chat/hooks/use-chat-presets', () => ({
   }),
 }))
 
+const quickAccessConfigState = vi.hoisted(() => ({
+  clients: undefined as unknown,
+}))
+
+vi.mock('@/hooks/use-status', () => ({
+  useStatus: () => ({
+    status: {
+      success: true,
+      quick_access_clients: quickAccessConfigState.clients,
+    },
+  }),
+}))
+
 const keyMocks = vi.hoisted(() => ({
   items: [
     {
@@ -97,12 +110,31 @@ vi.mock('@/lib/api', async (importOriginal) => {
   }
 })
 
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tanstack/react-router')>()
+  return {
+    ...actual,
+    Link: (props: { to: string; children?: React.ReactNode }) => (
+      <a href={props.to}>{props.children}</a>
+    ),
+  }
+})
+
 let testI18n: i18n
 
-function builtinOption(id: string): ClientOption & { kind: 'builtin' } {
+function builtinOption(
+  id: string,
+  method: 'url-scheme' | 'config-file' = 'url-scheme'
+): ClientOption & { kind: 'builtin' } {
   const builtin = BUILTIN_CLIENTS.find((client) => client.id === id)
   if (!builtin) throw new Error(`missing builtin ${id}`)
-  return { id: `builtin:${id}`, name: builtin.name, kind: 'builtin', builtin }
+  return {
+    id: `builtin:${id}`,
+    name: builtin.name,
+    kind: 'builtin',
+    builtin,
+    method,
+  }
 }
 
 function resetKeyMocks() {
@@ -116,6 +148,7 @@ function resetKeyMocks() {
 beforeEach(async () => {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'tester', role: 1 })
   resetKeyMocks()
+  quickAccessConfigState.clients = undefined
   testI18n = createInstance()
   await testI18n.init({
     lng: 'en',
@@ -196,7 +229,7 @@ describe('ClientDetail', () => {
     model: 'gpt-4o',
   }
 
-  it('offers a CC Switch import link and configuration file for OpenCode', () => {
+  it('shows the CC Switch import link and hides configuration files for OpenCode in url-scheme mode', () => {
     render(
       <I18nextProvider i18n={testI18n}>
         <ClientDetail client={builtinOption('opencode')} ctx={ctx} hasApiKey />
@@ -208,16 +241,39 @@ describe('ClientDetail', () => {
     expect(screen.getByRole('button', { name: 'Open CC Switch' })).toBeEnabled()
     expect(screen.getByText(/ccswitch:\/\/v1\/import/)).toBeInTheDocument()
     expect(
+      screen.queryByText(/~\/\.config\/opencode\/opencode\.json/)
+    ).not.toBeInTheDocument()
+    expect(screen.getAllByText(/sk-active/).length).toBeGreaterThan(0)
+  })
+
+  it('shows only the configuration file for OpenCode in config-file mode', () => {
+    render(
+      <I18nextProvider i18n={testI18n}>
+        <ClientDetail
+          client={builtinOption('opencode', 'config-file')}
+          ctx={ctx}
+          hasApiKey
+        />
+      </I18nextProvider>
+    )
+
+    expect(screen.queryByText('Quick import')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Open CC Switch' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/~\/\.config\/opencode\/opencode\.json/)
+    ).toBeInTheDocument()
+    expect(
       screen.getByText(/https:\/\/api\.example\.com\/v1/)
     ).toBeInTheDocument()
-    expect(screen.getAllByText(/sk-active/).length).toBeGreaterThan(0)
   })
 
   it('uses the full Chat Completions path when the option is enabled', () => {
     render(
       <I18nextProvider i18n={testI18n}>
         <ClientDetail
-          client={builtinOption('opencode')}
+          client={builtinOption('opencode', 'config-file')}
           ctx={{ ...ctx, useFullOpenAiPath: true }}
           hasApiKey
         />
@@ -240,10 +296,12 @@ describe('ClientDetail', () => {
 
     expect(screen.getByText('Quick import')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Open CC Switch' })).toBeEnabled()
-    expect(screen.getByText(/~\/\.codex\/config\.toml/)).toBeInTheDocument()
+    expect(
+      screen.queryByText(/~\/\.codex\/config\.toml/)
+    ).not.toBeInTheDocument()
   })
 
-  it('shows WorkBuddy import link and full-path models.json configuration', () => {
+  it('shows WorkBuddy import link without configuration files in url-scheme mode', () => {
     render(
       <I18nextProvider i18n={testI18n}>
         <ClientDetail client={builtinOption('workbuddy')} ctx={ctx} hasApiKey />
@@ -253,15 +311,32 @@ describe('ClientDetail', () => {
     expect(screen.getByRole('heading', { name: 'WorkBuddy' })).toBeVisible()
     expect(screen.getByText('Quick import')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Open CC Switch' })).toBeEnabled()
+    expect(
+      screen.queryByText(/~\/\.workbuddy\/models\.json/)
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /https%3A%2F%2Fapi\.example\.com%2Fv1%2Fchat%2Fcompletions/
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('shows full-path models.json configuration for WorkBuddy in config-file mode', () => {
+    render(
+      <I18nextProvider i18n={testI18n}>
+        <ClientDetail
+          client={builtinOption('workbuddy', 'config-file')}
+          ctx={ctx}
+          hasApiKey
+        />
+      </I18nextProvider>
+    )
+
+    expect(screen.queryByText('Quick import')).not.toBeInTheDocument()
     expect(screen.getByText(/~\/\.workbuddy\/models\.json/)).toBeInTheDocument()
     expect(
       screen.getByText(
         /"url": "https:\/\/api\.example\.com\/v1\/chat\/completions"/
-      )
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        /https%3A%2F%2Fapi\.example\.com%2Fv1%2Fchat%2Fcompletions/
       )
     ).toBeInTheDocument()
   })
@@ -338,7 +413,7 @@ describe('ClientDetail', () => {
       render(
         <I18nextProvider i18n={testI18n}>
           <ClientDetail
-            client={builtinOption('opencode')}
+            client={builtinOption('opencode', 'config-file')}
             ctx={ctx}
             hasApiKey
           />
@@ -398,6 +473,9 @@ describe('QuickAccess page', () => {
   })
 
   it('toggles generated OpenAI-compatible endpoints to the full API path', async () => {
+    quickAccessConfigState.clients = [
+      { id: 'opencode', enabled: true, method: 'config-file' },
+    ]
     renderPage()
 
     expect(
@@ -417,7 +495,10 @@ describe('QuickAccess page', () => {
     )
   })
 
-  it('shows the API key dropdown only when multiple enabled keys exist', async () => {
+  it('shows the API key selector whenever an enabled key exists', async () => {
+    quickAccessConfigState.clients = [
+      { id: 'opencode', enabled: true, method: 'config-file' },
+    ]
     const view = renderPage()
     const select = await screen.findByRole('combobox', { name: 'API Key' })
     expect(select).toBeVisible()
@@ -446,12 +527,34 @@ describe('QuickAccess page', () => {
         screen.getByText(/"apiKey": "sk-primary-secret"/)
       ).toBeInTheDocument()
     )
+    expect(screen.getByRole('combobox', { name: 'API Key' })).toHaveTextContent(
+      'Primary · sk-primary***'
+    )
+  })
+
+  it('shows a create-key prompt when no enabled API key exists', async () => {
+    keyMocks.items = [
+      { id: 3, name: 'Disabled', key: 'disabled***', status: 2 },
+    ]
+    renderPage()
+
+    expect(
+      await screen.findByText(
+        'No enabled API key found. Create or enable one before generating configurations.'
+      )
+    ).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: 'Go to API Keys' })
+    ).toBeInTheDocument()
     expect(
       screen.queryByRole('combobox', { name: 'API Key' })
     ).not.toBeInTheDocument()
   })
 
   it('updates the generated configuration after selecting another API key', async () => {
+    quickAccessConfigState.clients = [
+      { id: 'opencode', enabled: true, method: 'config-file' },
+    ]
     renderPage()
     expect(
       await screen.findByText(/"apiKey": "sk-primary-secret"/)
@@ -468,5 +571,74 @@ describe('QuickAccess page', () => {
     expect(
       screen.queryByText(/"apiKey": "sk-primary-secret"/)
     ).not.toBeInTheDocument()
+  })
+
+  it('renders custom url-scheme and config-file clients from the admin configuration', async () => {
+    quickAccessConfigState.clients = [
+      {
+        id: 'custom:chat',
+        name: 'My Chat App',
+        enabled: true,
+        method: 'url-scheme',
+        url: 'mychat://open?url={address}&key={key}&model={model}',
+      },
+      {
+        id: 'custom:file',
+        name: 'My Tool',
+        enabled: true,
+        method: 'config-file',
+        filePath: '~/.mytool/config.json',
+        content:
+          '{"baseUrl":"{openaiBaseUrl}","address":"{address}","key":"{key}"}',
+      },
+    ]
+    renderPage()
+
+    expect(screen.getByRole('button', { name: 'My Chat App' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'My Tool' })).toBeVisible()
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'mychat://open?url=https%3A%2F%2Fapi.example.com&key=sk-primary-secret&model=gpt-4o'
+        )
+      ).toBeInTheDocument()
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'My Tool' }))
+    await waitFor(() =>
+      expect(screen.getByText(/~\/\.mytool\/config\.json/)).toBeVisible()
+    )
+    expect(
+      screen.getByText(
+        /"baseUrl":"https:\/\/api\.example\.com\/v1","address":"https:\/\/api\.example\.com","key":"sk-primary-secret"/
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Quick import')).not.toBeInTheDocument()
+  })
+
+  it('reflects enabled clients and their access methods from the admin configuration', async () => {
+    quickAccessConfigState.clients = [
+      { id: 'claude-code', enabled: true, method: 'config-file' },
+      { id: 'codex', enabled: false, method: 'url-scheme' },
+    ]
+    renderPage()
+
+    expect(screen.getByRole('button', { name: 'Claude Code' })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'OpenCode' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Codex' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'WorkBuddy' })
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cherry Studio' })).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Claude Code' }))
+    await waitFor(() =>
+      expect(screen.getByText(/~\/\.claude\/settings\.json/)).toBeVisible()
+    )
+    expect(screen.queryByText('Quick import')).not.toBeInTheDocument()
   })
 })

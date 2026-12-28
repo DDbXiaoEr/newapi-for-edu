@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { ChatPreset } from '@/features/chat/lib/chat-links'
+import { resolveChatUrl, type ChatPreset } from '@/features/chat/lib/chat-links'
 import type { CCSwitchApp } from '@/features/keys/lib/cc-switch'
 
 export type QuickAccessContext = {
@@ -49,9 +49,41 @@ export type BuiltinClient = {
   snippets: (ctx: QuickAccessContext) => ConfigSnippet[]
 }
 
+export type QuickAccessMethod = 'url-scheme' | 'config-file'
+
+export type QuickAccessClientConfig = {
+  id: string
+  name?: string
+  enabled: boolean
+  method: QuickAccessMethod
+  url?: string
+  filePath?: string
+  content?: string
+}
+
 export type ClientOption =
-  | { id: string; name: string; kind: 'builtin'; builtin: BuiltinClient }
+  | {
+      id: string
+      name: string
+      kind: 'builtin'
+      builtin: BuiltinClient
+      method: QuickAccessMethod
+    }
+  | {
+      id: string
+      name: string
+      kind: 'custom'
+      client: QuickAccessClientConfig
+    }
   | { id: string; name: string; kind: 'preset'; preset: ChatPreset }
+
+export const QUICK_ACCESS_METHOD_OPTIONS = [
+  { value: 'url-scheme', labelKey: 'URL Scheme' },
+  { value: 'config-file', labelKey: 'Configuration File' },
+] as const satisfies ReadonlyArray<{
+  value: QuickAccessMethod
+  labelKey: string
+}>
 
 const FALLBACK_API_KEY = 'sk-...'
 const FALLBACK_MODEL = 'your-model'
@@ -159,6 +191,131 @@ function workBuddyManualConfig(ctx: QuickAccessContext): string {
     `API Key: ${apiKeyOf(ctx)}`,
     `Model: ${modelOf(ctx)}`,
   ].join('\n')
+}
+
+export function isBuiltinClientId(id: string): boolean {
+  return BUILTIN_CLIENTS.some((client) => client.id === id)
+}
+
+export function createCustomClientId(): string {
+  const random = Math.random().toString(36).slice(2, 8)
+  return `custom:${Date.now().toString(36)}-${random}`
+}
+
+function normalizedApiKeyOf(ctx: QuickAccessContext): string {
+  const trimmed = ctx.apiKey.trim()
+  if (!trimmed) return FALLBACK_API_KEY
+  return trimmed.startsWith('sk-') ? trimmed : `sk-${trimmed}`
+}
+
+export function resolveQuickAccessTemplate(
+  template: string,
+  ctx: QuickAccessContext,
+  options?: { encodeAddress?: boolean }
+): string {
+  let source = template
+  if (options?.encodeAddress === false) {
+    source = source
+      .split('{address}')
+      .join(serverRoot(ctx.serverAddress))
+      .split('{key}')
+      .join(normalizedApiKeyOf(ctx))
+  }
+  let resolved = resolveChatUrl({
+    template: source,
+    apiKey: ctx.apiKey || FALLBACK_API_KEY,
+    serverAddress: ctx.serverAddress,
+  })
+  resolved = resolved
+    .replaceAll('{model}', modelOf(ctx))
+    .replaceAll('{openaiBaseUrl}', getOpenAiBaseUrl(ctx))
+    .replaceAll(
+      '{openaiChatCompletionsUrl}',
+      getOpenAiChatCompletionsUrl(ctx.serverAddress)
+    )
+  return resolved
+}
+
+export function getDefaultQuickAccessClientConfigs(): QuickAccessClientConfig[] {
+  return BUILTIN_CLIENTS.map((client) => ({
+    id: client.id,
+    enabled: true,
+    method: 'url-scheme',
+  }))
+}
+
+export function parseQuickAccessClientConfigs(
+  raw: unknown
+): QuickAccessClientConfig[] {
+  let parsed = raw
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      return getDefaultQuickAccessClientConfigs()
+    }
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    return getDefaultQuickAccessClientConfigs()
+  }
+  const seen = new Set<string>()
+  const configs: QuickAccessClientConfig[] = []
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const record = item as Record<string, unknown>
+    const id = record.id
+    if (typeof id !== 'string' || seen.has(id)) continue
+    const isBuiltin = isBuiltinClientId(id)
+    if (!isBuiltin && !id.startsWith('custom:')) continue
+    const name = typeof record.name === 'string' ? record.name.trim() : ''
+    const method: QuickAccessMethod =
+      record.method === 'config-file' ? 'config-file' : 'url-scheme'
+    if (!isBuiltin) {
+      if (!name) continue
+      if (method === 'url-scheme') {
+        if (typeof record.url !== 'string' || !record.url.trim()) continue
+      } else if (
+        typeof record.filePath !== 'string' ||
+        !record.filePath.trim() ||
+        typeof record.content !== 'string' ||
+        !record.content.trim()
+      ) {
+        continue
+      }
+    }
+    seen.add(id)
+    const config: QuickAccessClientConfig = {
+      id,
+      enabled: record.enabled !== false,
+      method,
+    }
+    if (!isBuiltin) {
+      config.name = name
+      if (method === 'url-scheme') {
+        config.url = String(record.url).trim()
+      } else {
+        config.filePath = String(record.filePath).trim()
+        config.content = String(record.content)
+      }
+    }
+    configs.push(config)
+  }
+  return configs.length > 0 ? configs : getDefaultQuickAccessClientConfigs()
+}
+
+export function buildQuickAccessEditorConfigs(
+  raw: unknown
+): QuickAccessClientConfig[] {
+  const configured = parseQuickAccessClientConfigs(raw)
+  const configuredIds = new Set(configured.map((item) => item.id))
+  const missing = BUILTIN_CLIENTS.filter(
+    (client) => !configuredIds.has(client.id)
+  ).map((client) => ({
+    id: client.id,
+    enabled: false,
+    method: 'url-scheme' as const,
+  }))
+  return [...configured, ...missing]
 }
 
 export const BUILTIN_CLIENTS: BuiltinClient[] = [

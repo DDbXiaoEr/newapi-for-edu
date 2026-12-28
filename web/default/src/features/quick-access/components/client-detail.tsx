@@ -29,7 +29,11 @@ import {
 } from '@/features/chat/lib/chat-links'
 import { buildCCSwitchImportUrl } from '@/features/keys/lib/cc-switch'
 
-import type { ClientOption, QuickAccessContext } from '../lib/clients'
+import {
+  resolveQuickAccessTemplate,
+  type ClientOption,
+  type QuickAccessContext,
+} from '../lib/clients'
 import { getClientIcon } from './client-icon'
 
 function getDownloadFileName(filePath: string): string {
@@ -122,6 +126,9 @@ function BuiltinDetail(props: {
         models: props.ctx.model ? { model: props.ctx.model } : {},
       })
     : null
+  const showQuickImport =
+    props.client.method === 'url-scheme' && Boolean(quickImportUrl)
+  const showConfigFile = props.client.method === 'config-file'
 
   return (
     <div className='space-y-5'>
@@ -151,7 +158,7 @@ function BuiltinDetail(props: {
         </p>
       </div>
 
-      {quickImportUrl && client.quickImport ? (
+      {showQuickImport && quickImportUrl && client.quickImport ? (
         <>
           <Separator />
           <div className='space-y-2'>
@@ -202,20 +209,24 @@ function BuiltinDetail(props: {
         </>
       ) : null}
 
-      <Separator />
-      <div className='space-y-2'>
-        <h3 className='text-sm font-semibold'>{t('Configuration')}</h3>
-        <div className='space-y-3'>
-          {client.snippets(props.ctx).map((snippet) => (
-            <SnippetBlock
-              key={`${snippet.labelKey}:${snippet.filePath ?? ''}`}
-              title={t(snippet.labelKey)}
-              filePath={snippet.filePath}
-              value={snippet.value}
-            />
-          ))}
-        </div>
-      </div>
+      {showConfigFile ? (
+        <>
+          <Separator />
+          <div className='space-y-2'>
+            <h3 className='text-sm font-semibold'>{t('Configuration')}</h3>
+            <div className='space-y-3'>
+              {client.snippets(props.ctx).map((snippet) => (
+                <SnippetBlock
+                  key={`${snippet.labelKey}:${snippet.filePath ?? ''}`}
+                  title={t(snippet.labelKey)}
+                  filePath={snippet.filePath}
+                  value={snippet.value}
+                />
+              ))}
+            </div>
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }
@@ -285,6 +296,84 @@ function PresetDetail(props: {
   )
 }
 
+function CustomDetail(props: {
+  client: ClientOption & { kind: 'custom' }
+  ctx: QuickAccessContext
+  hasApiKey: boolean
+}) {
+  const { t } = useTranslation()
+  const config = props.client.client
+  const Icon = getClientIcon(props.client)
+  const method = config.method
+
+  if (method === 'config-file') {
+    const resolvedContent = resolveQuickAccessTemplate(
+      config.content ?? '',
+      props.ctx,
+      { encodeAddress: false }
+    )
+    return (
+      <div className='space-y-4'>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          <Icon className='size-5 shrink-0' aria-hidden='true' />
+          <h2 className='text-lg font-semibold'>{props.client.name}</h2>
+        </div>
+        <p className='text-muted-foreground text-sm'>
+          {t('This client was configured by your administrator.')}
+        </p>
+        <div className='space-y-2'>
+          <h3 className='text-sm font-semibold'>{t('Configuration')}</h3>
+          <SnippetBlock
+            title={t('Configuration File')}
+            filePath={config.filePath}
+            value={resolvedContent}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  const template = config.url ?? ''
+  const needsKey = chatLinkRequiresApiKey(template)
+  const disabled = needsKey && !props.hasApiKey
+  const resolvedUrl = disabled
+    ? ''
+    : resolveQuickAccessTemplate(template, props.ctx)
+
+  return (
+    <div className='space-y-4'>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+        <Icon className='size-5 shrink-0' aria-hidden='true' />
+        <h2 className='text-lg font-semibold'>{props.client.name}</h2>
+      </div>
+      <p className='text-muted-foreground text-sm'>
+        {t('This client was configured by your administrator.')}
+      </p>
+      <div className='space-y-2'>
+        <Button
+          size='sm'
+          disabled={disabled}
+          onClick={() => {
+            if (resolvedUrl) window.open(resolvedUrl, '_blank', 'noopener')
+          }}
+        >
+          <ExternalLink className='size-4' aria-hidden='true' />
+          {t('Open')}
+        </Button>
+        {disabled ? (
+          <p className='text-destructive text-xs'>
+            {t(
+              'No enabled API key found. Create or enable one before opening this client.'
+            )}
+          </p>
+        ) : (
+          <SnippetBlock title={t('Generated link')} value={resolvedUrl} />
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function ClientDetail(props: {
   client: ClientOption
   ctx: QuickAccessContext
@@ -293,6 +382,15 @@ export function ClientDetail(props: {
   if (props.client.kind === 'builtin') {
     return (
       <BuiltinDetail
+        client={props.client}
+        ctx={props.ctx}
+        hasApiKey={props.hasApiKey}
+      />
+    )
+  }
+  if (props.client.kind === 'custom') {
+    return (
+      <CustomDetail
         client={props.client}
         ctx={props.ctx}
         hasApiKey={props.hasApiKey}

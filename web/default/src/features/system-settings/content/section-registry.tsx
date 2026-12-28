@@ -24,6 +24,7 @@ import { ChatSettingsSection } from './chat-settings-section'
 import { DashboardSection } from './dashboard-section'
 import { DrawingSettingsSection } from './drawing-settings-section'
 import { FAQSection } from './faq-section'
+import { QuickAccessSettingsSection } from './quick-access-settings-section'
 import { UptimeKumaSection } from './uptime-kuma-section'
 
 /**
@@ -98,6 +99,13 @@ const CONTENT_SECTIONS = [
     titleKey: 'Chat Presets',
     build: (settings: ContentSettings) => (
       <ChatSettingsSection defaultValue={settings.Chats} />
+    ),
+  },
+  {
+    id: 'quick-access',
+    titleKey: 'Quick Access',
+    build: (settings: ContentSettings) => (
+      <QuickAccessSettingsSection defaultValue={settings.QuickAccessConfig} />
     ),
   },
   {

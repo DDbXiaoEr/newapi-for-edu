@@ -19,7 +19,9 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   Bot,
   Code2,
+  FileText,
   Globe,
+  Link2,
   MessageSquare,
   Sparkles,
   SquareTerminal,
@@ -35,9 +37,16 @@ const BUILTIN_ICONS: Record<string, LucideIcon> = {
   workbuddy: Sparkles,
 }
 
+export function getBuiltinClientIcon(clientId: string): LucideIcon {
+  return BUILTIN_ICONS[clientId] ?? SquareTerminal
+}
+
 export function getClientIcon(client: ClientOption): LucideIcon {
   if (client.kind === 'preset') {
     return client.preset.type === 'web' ? Globe : MessageSquare
   }
-  return BUILTIN_ICONS[client.builtin.id] ?? SquareTerminal
+  if (client.kind === 'custom') {
+    return client.client.method === 'config-file' ? FileText : Link2
+  }
+  return getBuiltinClientIcon(client.builtin.id)
 }
