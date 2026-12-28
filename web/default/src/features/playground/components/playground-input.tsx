@@ -1,3 +1,18 @@
+import {
+  PaperclipIcon,
+  FileIcon,
+  ImageIcon,
+  ScreenShareIcon,
+  CameraIcon,
+  GlobeIcon,
+  SendIcon,
+  SquareIcon,
+  BarChartIcon,
+  BoxIcon,
+  NotepadTextIcon,
+  CodeSquareIcon,
+  GraduationCapIcon,
+} from 'lucide-react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -17,29 +32,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useState } from 'react'
-import {
-  PaperclipIcon,
-  FileIcon,
-  ImageIcon,
-  ScreenShareIcon,
-  CameraIcon,
-  GlobeIcon,
-  SendIcon,
-  SquareIcon,
-  BarChartIcon,
-  BoxIcon,
-  NotepadTextIcon,
-  CodeSquareIcon,
-  GraduationCapIcon,
-} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+
 import {
   PromptInput,
   PromptInputButton,
@@ -50,6 +45,13 @@ import {
 } from '@/components/ai-elements/prompt-input'
 import { Suggestion, Suggestions } from '@/components/ai-elements/suggestion'
 import { ModelGroupSelector } from '@/components/model-group-selector'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+
 import type { ModelOption, GroupOption } from '../types'
 
 interface PlaygroundInputProps {
@@ -191,6 +193,7 @@ export function PlaygroundInput({
               groups={groups}
               onGroupChange={onGroupChange}
               disabled={isModelSelectDisabled || isGroupSelectDisabled}
+              showGroupSelector={false}
             />
 
             {isGenerating && onStop ? (
