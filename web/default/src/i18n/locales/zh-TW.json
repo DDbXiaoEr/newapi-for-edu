@@ -7285,6 +7285,23 @@
     "URL Scheme": "URL Scheme",
     "URL template": "URL 範本",
     "URL template is required": "請輸入 URL 範本",
-    "Use the placeholders below to insert the current API key, server address, and model.": "使用以下佔位符填入目前的 API Key、伺服器位址和模型。"
+    "Use the placeholders below to insert the current API key, server address, and model.": "使用以下佔位符填入目前的 API Key、伺服器位址和模型。",
+    "Quota Query": "額度查詢",
+    "Quota query": "額度查詢",
+    "Query today's remaining quota": "查詢當天剩餘額度",
+    "Copy quota query curl": "複製可直接執行的額度查詢 curl",
+    "Request example": "請求範例",
+    "Response example": "回應範例",
+    "Model request": "模型請求",
+    "Send a chat completion request": "傳送一次聊天補全請求",
+    "Daily API Key quota query": "單日 API Key 額度查詢",
+    "Query today's remaining quota for the API key": "查詢 API Key 當天剩餘額度",
+    "Model list": "模型列表",
+    "List models available to the current API key": "取得目前 API Key 可用的模型列表",
+    "Save setup guide settings": "儲存設定引導設定",
+    "Choose which API request examples are shown in the setup guide.": "選擇在設定引導中顯示的 API 請求範例。",
+    "Show {{api}} in setup guide": "在設定引導中顯示 {{api}}",
+    "API request examples": "API 請求範例",
+    "No API request examples are enabled by the administrator.": "管理員未開啟任何 API 請求範例。"
   }
 }

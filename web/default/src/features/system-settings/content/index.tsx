@@ -1,3 +1,5 @@
+import { getDefaultSetupGuideApiConfigs } from '@/features/dashboard/lib/setup-guide-apis'
+
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -29,6 +31,9 @@ const defaultContentSettings: ContentSettings = {
   'console_setting.announcements': '[]',
   'console_setting.faq': '[]',
   'console_setting.uptime_kuma_groups': '[]',
+  'console_setting.setup_guide_apis': JSON.stringify(
+    getDefaultSetupGuideApiConfigs()
+  ),
   'console_setting.api_info_enabled': true,
   'console_setting.announcements_enabled': true,
   'console_setting.faq_enabled': true,

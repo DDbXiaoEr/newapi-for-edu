@@ -782,6 +782,66 @@ func TestGetTokenUsageFollowsTheUserQuotaSwitchAndIPWhitelist(t *testing.T) {
 	}
 }
 
+func TestGetTokenUsageReportsTodayRemainingQuota(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		unlimited       bool
+		remainQuota     int
+		dailyLimit      int
+		dailyUsed       int
+		dailyResetTime  int64
+		wantAvailable   int
+		wantDailyRemain int
+	}{
+		{name: "daily limit caps available quota", unlimited: true, remainQuota: 500, dailyLimit: 100, dailyUsed: 20, wantAvailable: 80, wantDailyRemain: 80},
+		{name: "daily remaining capped by total remaining", unlimited: false, remainQuota: 30, dailyLimit: 100, dailyUsed: 20, wantAvailable: 30, wantDailyRemain: 30},
+		{name: "no daily limit keeps total remaining", unlimited: false, remainQuota: 120, wantAvailable: 120, wantDailyRemain: 0},
+		{name: "stale daily bucket resets before reporting", unlimited: true, remainQuota: 500, dailyLimit: 100, dailyUsed: 90, dailyResetTime: time.Now().AddDate(0, 0, -1).Unix(), wantAvailable: 100, wantDailyRemain: 100},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := setupTokenControllerTestDB(t)
+			require.NoError(t, db.AutoMigrate(&model.User{}))
+			t.Setenv("LOG_SQL_DSN", "")
+			require.NoError(t, model.InitLogDB())
+			user := &model.User{Username: "daily-quota-owner", Password: "placeholder", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", Quota: 12345, AuthVersion: 1, AffCode: "daily-quota-owner"}
+			require.NoError(t, db.Create(user).Error)
+			token := seedToken(t, db, user.Id, "daily-quota-token", "dailyquotakey1234")
+			resetTime := tc.dailyResetTime
+			if tc.dailyLimit > 0 && resetTime == 0 {
+				resetTime = model.TokenDailyQuotaDayStart(time.Now())
+			}
+			require.NoError(t, db.Model(token).Updates(map[string]any{
+				"unlimited_quota":        tc.unlimited,
+				"remain_quota":           tc.remainQuota,
+				"daily_quota_limit":      tc.dailyLimit,
+				"daily_used_quota":       tc.dailyUsed,
+				"daily_quota_reset_time": resetTime,
+			}).Error)
+
+			router := gin.New()
+			router.GET("/api/usage/token/", middleware.TokenAuthReadOnly(), GetTokenUsage)
+			request := httptest.NewRequest(http.MethodGet, "/api/usage/token/", nil)
+			request.Header.Set("Authorization", "Bearer sk-dailyquotakey1234")
+			request.RemoteAddr = "203.0.113.7:4321"
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, request)
+
+			require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+			var response struct {
+				Data struct {
+					TotalAvailable      int `json:"total_available"`
+					DailyQuotaLimit     int `json:"daily_quota_limit"`
+					DailyUsedQuota      int `json:"daily_used_quota"`
+					DailyQuotaRemaining int `json:"daily_quota_remaining"`
+				} `json:"data"`
+			}
+			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+			assert.Equal(t, tc.wantAvailable, response.Data.TotalAvailable)
+			assert.Equal(t, tc.wantDailyRemain, response.Data.DailyQuotaRemaining)
+		})
+	}
+}
+
 func TestAPITokenAuditDatabaseMatrix(t *testing.T) {
 	for _, database := range []struct {
 		name, env string

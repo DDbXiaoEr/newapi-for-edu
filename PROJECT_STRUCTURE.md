@@ -1288,6 +1288,7 @@ newapi_2_-edu/
 │   ├── console_setting/
 │   │   ├── config.go
 │   │   ├── validation.go
+│   │   ├── validation_test.go
 │   ├── group_channel_setting/
 │   │   ├── group_channel.go
 │   │   ├── group_channel_test.go
@@ -1984,6 +1985,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── __tests__/
 │   │   │   │   │   │   │   ├── filters.test.ts
 │   │   │   │   │   │   ├── api-info.ts
+│   │   │   │   │   │   ├── setup-guide-apis.ts
 │   │   │   │   │   │   ├── charts.ts
 │   │   │   │   │   │   ├── filters.ts
 │   │   │   │   │   │   ├── flow-selection.test.ts
@@ -2545,6 +2547,7 @@ newapi_2_-edu/
 │   │   │   │   │   ├── content/
 │   │   │   │   │   │   ├── __tests__/
 │   │   │   │   │   │   │   ├── quick-access-settings.test.tsx
+│   │   │   │   │   │   ├── setup-guide-settings.test.tsx
 │   │   │   │   │   │   ├── announcements-section.tsx
 │   │   │   │   │   │   ├── api-info-section.tsx
 │   │   │   │   │   │   ├── chat-dialog.tsx
@@ -2558,6 +2561,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   ├── quick-access-client-dialog.tsx
 │   │   │   │   │   │   ├── quick-access-settings-section.tsx
 │   │   │   │   │   │   ├── section-registry.tsx
+│   │   │   │   │   │   ├── setup-guide-section.tsx
 │   │   │   │   │   │   ├── uptime-kuma-section.tsx
 │   │   │   │   │   │   ├── utils.ts
 │   │   │   │   │   ├── general/

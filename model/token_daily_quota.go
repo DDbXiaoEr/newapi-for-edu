@@ -42,6 +42,17 @@ func (token *Token) GetDailyQuotaRemaining() int {
 	return remaining
 }
 
+// GetQuotaQueryRemaining returns the remaining quota reported by token quota
+// queries. When a daily limit is configured it returns today's remaining quota
+// (already capped by the remaining total for limited tokens); otherwise it
+// falls back to the token's remaining total quota.
+func (token *Token) GetQuotaQueryRemaining() int {
+	if token.DailyQuotaLimit > 0 {
+		return token.GetDailyQuotaRemaining()
+	}
+	return token.RemainQuota
+}
+
 // normalizeDailyQuota rolls an in-memory token snapshot onto the current local
 // day without touching storage. Readers use it so a cached token cannot expose
 // yesterday's usage after midnight.

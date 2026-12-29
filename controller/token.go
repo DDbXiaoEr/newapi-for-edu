@@ -231,7 +231,7 @@ func GetTokenUsage(c *gin.Context) {
 		"name":                   token.Name,
 		"total_granted":          token.RemainQuota + token.UsedQuota,
 		"total_used":             token.UsedQuota,
-		"total_available":        token.RemainQuota,
+		"total_available":        token.GetQuotaQueryRemaining(),
 		"unlimited_quota":        token.UnlimitedQuota,
 		"daily_quota_limit":      token.DailyQuotaLimit,
 		"daily_used_quota":       token.DailyUsedQuota,

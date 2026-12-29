@@ -2,8 +2,11 @@ package console_setting
 
 import "github.com/QuantumNous/new-api/setting/config"
 
+const defaultSetupGuideAPIsJSON = `[{"id":"chat_completions","enabled":true},{"id":"quota_query","enabled":true},{"id":"models","enabled":true}]`
+
 type ConsoleSetting struct {
 	ApiInfo              string `json:"api_info"`              // 控制台 API 信息 (JSON 数组字符串)
+	SetupGuideAPIs       string `json:"setup_guide_apis"`      // 设置引导展示的 API 示例 (JSON 数组字符串)
 	UptimeKumaGroups     string `json:"uptime_kuma_groups"`    // Uptime Kuma 分组配置 (JSON 数组字符串)
 	Announcements        string `json:"announcements"`         // 系统公告 (JSON 数组字符串)
 	FAQ                  string `json:"faq"`                   // 常见问题 (JSON 数组字符串)
@@ -16,6 +19,7 @@ type ConsoleSetting struct {
 // 默认配置
 var defaultConsoleSetting = ConsoleSetting{
 	ApiInfo:              "",
+	SetupGuideAPIs:       defaultSetupGuideAPIsJSON,
 	UptimeKumaGroups:     "",
 	Announcements:        "",
 	FAQ:                  "",

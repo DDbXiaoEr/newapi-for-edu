@@ -138,6 +138,7 @@ export interface SystemStatus {
     cas_server_url?: string
     ldap_login?: boolean
     custom_oauth_providers?: CustomOAuthProviderInfo[]
+    setup_guide_apis?: Array<{ id: string; enabled: boolean }>
     [key: string]: unknown
   }
   // Allow direct access to common properties

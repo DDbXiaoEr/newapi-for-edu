@@ -7285,6 +7285,23 @@
     "URL Scheme": "Lược đồ URL",
     "URL template": "Mẫu URL",
     "URL template is required": "Mẫu URL là bắt buộc",
-    "Use the placeholders below to insert the current API key, server address, and model.": "Dùng các biến giữ chỗ bên dưới để chèn API key, địa chỉ máy chủ và mô hình hiện tại."
+    "Use the placeholders below to insert the current API key, server address, and model.": "Dùng các biến giữ chỗ bên dưới để chèn API key, địa chỉ máy chủ và mô hình hiện tại.",
+    "Quota Query": "Truy vấn hạn mức",
+    "Quota query": "Truy vấn hạn mức",
+    "Query today's remaining quota": "Xem hạn mức còn lại hôm nay",
+    "Copy quota query curl": "Sao chép curl truy vấn hạn mức",
+    "Request example": "Ví dụ yêu cầu",
+    "Response example": "Ví dụ phản hồi",
+    "Model request": "Yêu cầu mô hình",
+    "Send a chat completion request": "Gửi một yêu cầu chat completion",
+    "Daily API Key quota query": "Truy vấn hạn mức API Key theo ngày",
+    "Query today's remaining quota for the API key": "Xem hạn mức còn lại hôm nay của API Key",
+    "Model list": "Danh sách mô hình",
+    "List models available to the current API key": "Lấy danh sách mô hình khả dụng cho API Key hiện tại",
+    "Save setup guide settings": "Lưu cài đặt hướng dẫn thiết lập",
+    "Choose which API request examples are shown in the setup guide.": "Chọn các ví dụ yêu cầu API hiển thị trong hướng dẫn thiết lập.",
+    "Show {{api}} in setup guide": "Hiển thị {{api}} trong hướng dẫn thiết lập",
+    "API request examples": "Ví dụ yêu cầu API",
+    "No API request examples are enabled by the administrator.": "Quản trị viên chưa bật ví dụ yêu cầu API nào."
   }
 }

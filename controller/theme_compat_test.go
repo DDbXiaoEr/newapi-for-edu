@@ -44,4 +44,7 @@ func TestGetStatusAdvertisesDefaultDashboard(t *testing.T) {
 	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &payload))
 	assert.True(t, payload.Success)
 	assert.Equal(t, "default", payload.Data["theme"])
+	setupGuideAPIs, ok := payload.Data["setup_guide_apis"].([]any)
+	require.True(t, ok)
+	assert.Len(t, setupGuideAPIs, 3)
 }

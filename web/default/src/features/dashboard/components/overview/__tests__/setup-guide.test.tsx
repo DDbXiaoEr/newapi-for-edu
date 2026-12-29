@@ -36,6 +36,7 @@ import { OverviewDashboard } from '../overview-dashboard'
 const storageKey = 'dashboard_overview_setup_guide_expanded'
 let client: QueryClient
 let keyLookupError: Error | null
+let setupGuideApis: unknown
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -52,6 +53,7 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false } },
   })
   keyLookupError = null
+  setupGuideApis = undefined
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     switch (url) {
       case '/api/token/?p=1&size=10':
@@ -72,6 +74,9 @@ beforeEach(() => {
               announcements_enabled: false,
               faq_enabled: false,
               uptime_kuma_enabled: false,
+              ...(setupGuideApis === undefined
+                ? {}
+                : { setup_guide_apis: setupGuideApis }),
             },
           },
         }
@@ -151,6 +156,17 @@ describe('overview setup guide', () => {
         name: 'Build on your API gateway in minutes',
       })
     ).toBeVisible()
+    expect(screen.getByText('API request examples')).toBeVisible()
+    expect(screen.getByText('Model request')).toBeVisible()
+    expect(screen.getByText('Daily API Key quota query')).toBeVisible()
+    expect(screen.getByText('Model list')).toBeVisible()
+    expect(screen.getAllByText('Request example')).toHaveLength(3)
+    expect(screen.getAllByText('Response example')).toHaveLength(3)
+    expect(screen.getByText(/\/api\/usage\/token\//)).toBeVisible()
+    expect(screen.getByText(/"daily_quota_remaining": 40000/)).toBeVisible()
+    expect(screen.getByText(/"total_available": 40000/)).toBeVisible()
+    expect(screen.getByText(/\/v1\/models/)).toBeVisible()
+    expect(screen.getByText(/"object": "model"/)).toBeVisible()
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /^API Keys/ })).toBeVisible()
     )
@@ -232,6 +248,38 @@ describe('overview setup guide', () => {
       await screen.findByRole('button', { name: 'Setup guide' })
     ).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText(/Setup progress:/)).not.toBeInTheDocument()
+  })
+
+  it('shows only the API request examples enabled by the administrator', async () => {
+    const user = userEvent.setup()
+    setupGuideApis = [
+      { id: 'chat_completions', enabled: false },
+      { id: 'quota_query', enabled: true },
+      { id: 'models', enabled: false },
+    ]
+    await renderOverview()
+
+    await user.click(await screen.findByRole('button', { name: 'Setup guide' }))
+    expect(screen.getByText('Daily API Key quota query')).toBeVisible()
+    expect(screen.getByText(/\/api\/usage\/token\//)).toBeVisible()
+    expect(screen.queryByText('Model request')).not.toBeInTheDocument()
+    expect(screen.queryByText('Model list')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Request example')).toHaveLength(1)
+  })
+
+  it('shows an empty message when the administrator disables all API examples', async () => {
+    const user = userEvent.setup()
+    setupGuideApis = []
+    await renderOverview()
+
+    await user.click(await screen.findByRole('button', { name: 'Setup guide' }))
+    expect(
+      screen.getByText(
+        'No API request examples are enabled by the administrator.'
+      )
+    ).toBeVisible()
+    expect(screen.queryByText('Request example')).not.toBeInTheDocument()
+    expect(screen.queryByText('Response example')).not.toBeInTheDocument()
   })
 
   it('does not show a completed setup entry when the key lookup fails', async () => {

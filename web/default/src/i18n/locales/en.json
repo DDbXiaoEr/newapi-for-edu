@@ -7343,6 +7343,23 @@
     "URL Scheme": "URL Scheme",
     "URL template": "URL template",
     "URL template is required": "URL template is required",
-    "Use the placeholders below to insert the current API key, server address, and model.": "Use the placeholders below to insert the current API key, server address, and model."
+    "Use the placeholders below to insert the current API key, server address, and model.": "Use the placeholders below to insert the current API key, server address, and model.",
+    "Quota Query": "Quota Query",
+    "Quota query": "Quota query",
+    "Query today's remaining quota": "Query today's remaining quota",
+    "Copy quota query curl": "Copy quota query curl",
+    "Request example": "Request example",
+    "Response example": "Response example",
+    "Model request": "Model request",
+    "Send a chat completion request": "Send a chat completion request",
+    "Daily API Key quota query": "Daily API Key quota query",
+    "Query today's remaining quota for the API key": "Query today's remaining quota for the API key",
+    "Model list": "Model list",
+    "List models available to the current API key": "List models available to the current API key",
+    "Save setup guide settings": "Save setup guide settings",
+    "Choose which API request examples are shown in the setup guide.": "Choose which API request examples are shown in the setup guide.",
+    "Show {{api}} in setup guide": "Show {{api}} in setup guide",
+    "API request examples": "API request examples",
+    "No API request examples are enabled by the administrator.": "No API request examples are enabled by the administrator."
   }
 }

@@ -21,7 +21,12 @@ var (
 		"light-green": true, "teal": true, "light-blue": true, "indigo": true,
 		"violet": true, "grey": true, "slate": true,
 	}
-	slugRegex = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+	slugRegex             = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+	validSetupGuideAPIIDs = map[string]bool{
+		"chat_completions": true,
+		"quota_query":      true,
+		"models":           true,
+	}
 )
 
 func parseJSONArray(jsonStr string, typeName string) ([]map[string]interface{}, error) {
@@ -79,6 +84,8 @@ func ValidateConsoleSettings(settingsStr string, settingType string) error {
 		return validateFAQ(settingsStr)
 	case "UptimeKumaGroups":
 		return validateUptimeKumaGroups(settingsStr)
+	case "SetupGuideAPIs":
+		return validateSetupGuideAPIs(settingsStr)
 	default:
 		return fmt.Errorf("未知的设置类型：%s", settingType)
 	}
@@ -142,6 +149,42 @@ func validateApiInfo(apiInfoStr string) error {
 
 func GetApiInfo() []map[string]interface{} {
 	return getJSONList(GetConsoleSetting().ApiInfo)
+}
+
+func validateSetupGuideAPIs(settingsStr string) error {
+	apiList, err := parseJSONArray(settingsStr, "设置引导API")
+	if err != nil {
+		return err
+	}
+	if len(apiList) > 50 {
+		return fmt.Errorf("设置引导API数量不能超过50个")
+	}
+	seen := make(map[string]bool, len(apiList))
+	for i, api := range apiList {
+		id, ok := api["id"].(string)
+		if !ok || id == "" {
+			return fmt.Errorf("第%d个设置引导API缺少ID字段", i+1)
+		}
+		if !validSetupGuideAPIIDs[id] {
+			return fmt.Errorf("第%d个设置引导API的ID不合法", i+1)
+		}
+		if seen[id] {
+			return fmt.Errorf("第%d个设置引导API的ID重复", i+1)
+		}
+		seen[id] = true
+		if _, ok := api["enabled"].(bool); !ok {
+			return fmt.Errorf("第%d个设置引导API缺少enabled字段", i+1)
+		}
+	}
+	return nil
+}
+
+func GetSetupGuideAPIs() []map[string]interface{} {
+	raw := GetConsoleSetting().SetupGuideAPIs
+	if strings.TrimSpace(raw) == "" {
+		raw = defaultSetupGuideAPIsJSON
+	}
+	return getJSONList(raw)
 }
 
 func validateAnnouncements(announcementsStr string) error {

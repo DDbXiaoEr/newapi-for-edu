@@ -7285,6 +7285,23 @@
     "URL Scheme": "URLスキーム",
     "URL template": "URLテンプレート",
     "URL template is required": "URLテンプレートは必須です",
-    "Use the placeholders below to insert the current API key, server address, and model.": "以下のプレースホルダーで現在のAPIキー、サーバーアドレス、モデルを挿入できます。"
+    "Use the placeholders below to insert the current API key, server address, and model.": "以下のプレースホルダーで現在のAPIキー、サーバーアドレス、モデルを挿入できます。",
+    "Quota Query": "クォータ照会",
+    "Quota query": "クォータ照会",
+    "Query today's remaining quota": "本日の残りクォータを取得",
+    "Copy quota query curl": "クォータ照会の curl をコピー",
+    "Request example": "リクエスト例",
+    "Response example": "レスポンス例",
+    "Model request": "モデルリクエスト",
+    "Send a chat completion request": "チャット補完リクエストを送信",
+    "Daily API Key quota query": "1日あたりの API Key クォータ照会",
+    "Query today's remaining quota for the API key": "API Key の本日の残りクォータを取得",
+    "Model list": "モデル一覧",
+    "List models available to the current API key": "現在の API Key で利用可能なモデルを取得",
+    "Save setup guide settings": "セットアップガイド設定を保存",
+    "Choose which API request examples are shown in the setup guide.": "セットアップガイドに表示する API リクエスト例を選択します。",
+    "Show {{api}} in setup guide": "セットアップガイドに {{api}} を表示",
+    "API request examples": "API リクエスト例",
+    "No API request examples are enabled by the administrator.": "管理者によって有効化された API リクエスト例はありません。"
   }
 }

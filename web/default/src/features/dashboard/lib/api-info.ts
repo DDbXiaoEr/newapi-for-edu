@@ -30,6 +30,35 @@ export function toOpenAiChatCompletionsUrl(url: string): string {
 }
 
 /**
+ * Derive the OpenAI Models endpoint from any API base address.
+ */
+export function toOpenAiModelsUrl(url: string): string {
+  let normalized = url.trim().replace(/\/+$/, '')
+  if (!normalized) return ''
+  if (normalized.endsWith('/v1/chat/completions')) {
+    normalized = normalized.slice(0, -'/v1/chat/completions'.length)
+  }
+  if (normalized.endsWith('/v1/models')) return normalized
+  if (normalized.endsWith('/v1')) return `${normalized}/models`
+  return `${normalized}/v1/models`
+}
+
+/**
+ * Derive the quota query endpoint from any API base address.
+ */
+export function toQuotaQueryUrl(url: string): string {
+  let normalized = url.trim().replace(/\/+$/, '')
+  if (!normalized) return ''
+  if (normalized.endsWith('/v1/chat/completions')) {
+    normalized = normalized.slice(0, -'/v1/chat/completions'.length)
+  } else if (normalized.endsWith('/v1')) {
+    normalized = normalized.slice(0, -'/v1'.length)
+  }
+  if (normalized.endsWith('/api/usage/token')) return `${normalized}/`
+  return `${normalized}/api/usage/token/`
+}
+
+/**
  * Get color class for latency status
  */
 export function getLatencyColorClass(latency: number): string {

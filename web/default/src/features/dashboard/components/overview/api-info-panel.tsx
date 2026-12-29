@@ -26,6 +26,7 @@ import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
 import {
   testUrlLatency,
   getDefaultPingStatus,
+  toQuotaQueryUrl,
 } from '@/features/dashboard/lib/api-info'
 import type { PingStatusMap, ApiInfoItem } from '@/features/dashboard/types'
 
@@ -47,6 +48,27 @@ export function ApiInfoPanel() {
     setPingStatus((prev) => ({ ...prev, [url]: result }))
   }, [])
 
+  const seenUrls = new Set<string>()
+  const displayList = list
+    .flatMap((item) => {
+      const quotaUrl = toQuotaQueryUrl(item.url)
+      if (!quotaUrl || quotaUrl === item.url) return [item]
+      return [
+        item,
+        {
+          ...item,
+          url: quotaUrl,
+          route: `${item.route} · ${t('Quota Query')}`,
+          description: t("Query today's remaining quota"),
+        },
+      ]
+    })
+    .filter((item) => {
+      if (seenUrls.has(item.url)) return false
+      seenUrls.add(item.url)
+      return true
+    })
+
   return (
     <PanelWrapper
       title={
@@ -66,11 +88,11 @@ export function ApiInfoPanel() {
     >
       <ScrollArea className='h-72'>
         <div>
-          {list.map((item: ApiInfoItem, idx: number) => (
+          {displayList.map((item: ApiInfoItem, idx: number) => (
             <div
               key={item.url}
               className={
-                idx < list.length - 1 ? 'border-border/60 border-b' : ''
+                idx < displayList.length - 1 ? 'border-border/60 border-b' : ''
               }
             >
               <ApiInfoItemComponent

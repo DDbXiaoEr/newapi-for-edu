@@ -7285,6 +7285,23 @@
     "URL Scheme": "Schéma d'URL",
     "URL template": "Modèle d'URL",
     "URL template is required": "Le modèle d'URL est requis",
-    "Use the placeholders below to insert the current API key, server address, and model.": "Utilisez les espaces réservés ci-dessous pour insérer la clé API, l'adresse du serveur et le modèle actuels."
+    "Use the placeholders below to insert the current API key, server address, and model.": "Utilisez les espaces réservés ci-dessous pour insérer la clé API, l'adresse du serveur et le modèle actuels.",
+    "Quota Query": "Requête de quota",
+    "Quota query": "Requête de quota",
+    "Query today's remaining quota": "Consulter le quota restant aujourd'hui",
+    "Copy quota query curl": "Copier le curl de requête de quota",
+    "Request example": "Exemple de requête",
+    "Response example": "Exemple de réponse",
+    "Model request": "Requête de modèle",
+    "Send a chat completion request": "Envoyer une requête de complétion de chat",
+    "Daily API Key quota query": "Requête de quota quotidien de clé API",
+    "Query today's remaining quota for the API key": "Consulter le quota restant aujourd'hui pour la clé API",
+    "Model list": "Liste des modèles",
+    "List models available to the current API key": "Lister les modèles disponibles pour la clé API actuelle",
+    "Save setup guide settings": "Enregistrer les paramètres du guide de configuration",
+    "Choose which API request examples are shown in the setup guide.": "Choisissez les exemples de requêtes API affichés dans le guide de configuration.",
+    "Show {{api}} in setup guide": "Afficher {{api}} dans le guide de configuration",
+    "API request examples": "Exemples de requêtes API",
+    "No API request examples are enabled by the administrator.": "Aucun exemple de requête API n'est activé par l'administrateur."
   }
 }

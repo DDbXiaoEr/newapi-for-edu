@@ -56,6 +56,7 @@ const STATUS_RELATED_KEYS = new Set([
   'ldap.enabled',
   'cas.enabled',
   'billing_setting.peak_schedule',
+  'console_setting.setup_guide_apis',
 ])
 
 export function useUpdateOption() {

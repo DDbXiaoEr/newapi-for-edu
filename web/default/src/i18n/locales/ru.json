@@ -7285,6 +7285,23 @@
     "URL Scheme": "Схема URL",
     "URL template": "Шаблон URL",
     "URL template is required": "Укажите шаблон URL",
-    "Use the placeholders below to insert the current API key, server address, and model.": "Используйте плейсхолдеры ниже, чтобы подставить текущий API-ключ, адрес сервера и модель."
+    "Use the placeholders below to insert the current API key, server address, and model.": "Используйте плейсхолдеры ниже, чтобы подставить текущий API-ключ, адрес сервера и модель.",
+    "Quota Query": "Запрос квоты",
+    "Quota query": "Запрос квоты",
+    "Query today's remaining quota": "Узнать оставшуюся квоту на сегодня",
+    "Copy quota query curl": "Скопировать curl запроса квоты",
+    "Request example": "Пример запроса",
+    "Response example": "Пример ответа",
+    "Model request": "Запрос к модели",
+    "Send a chat completion request": "Отправить запрос на чат-завершение",
+    "Daily API Key quota query": "Запрос суточной квоты API-ключа",
+    "Query today's remaining quota for the API key": "Узнать оставшуюся на сегодня квоту API-ключа",
+    "Model list": "Список моделей",
+    "List models available to the current API key": "Получить список моделей, доступных текущему API-ключу",
+    "Save setup guide settings": "Сохранить настройки руководства",
+    "Choose which API request examples are shown in the setup guide.": "Выберите примеры API-запросов, отображаемые в руководстве по настройке.",
+    "Show {{api}} in setup guide": "Показывать {{api}} в руководстве по настройке",
+    "API request examples": "Примеры API-запросов",
+    "No API request examples are enabled by the administrator.": "Администратор не включил ни одного примера API-запросов."
   }
 }

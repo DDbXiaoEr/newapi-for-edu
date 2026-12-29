@@ -25,6 +25,7 @@ import { DashboardSection } from './dashboard-section'
 import { DrawingSettingsSection } from './drawing-settings-section'
 import { FAQSection } from './faq-section'
 import { QuickAccessSettingsSection } from './quick-access-settings-section'
+import { SetupGuideSection } from './setup-guide-section'
 import { UptimeKumaSection } from './uptime-kuma-section'
 
 /**
@@ -72,6 +73,13 @@ const CONTENT_SECTIONS = [
         enabled={settings['console_setting.api_info_enabled']}
         data={settings['console_setting.api_info']}
       />
+    ),
+  },
+  {
+    id: 'setup-guide',
+    titleKey: 'Setup guide',
+    build: (settings: ContentSettings) => (
+      <SetupGuideSection data={settings['console_setting.setup_guide_apis']} />
     ),
   },
   {

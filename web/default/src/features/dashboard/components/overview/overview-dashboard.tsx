@@ -28,7 +28,9 @@ import {
   Copy,
   CreditCard,
   FileText,
+  Gauge,
   KeyRound,
+  List,
   ListChecks,
   RadioTower,
   ShieldCheck,
@@ -51,6 +53,7 @@ import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { fetchTokenKey, getApiKeys } from '@/features/keys/api'
 import type { ApiKey } from '@/features/keys/types'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { useStatus } from '@/hooks/use-status'
 import { getUserModels } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { MOTION_TRANSITION } from '@/lib/motion'
@@ -64,7 +67,16 @@ import {
   useApiInfo,
   useDashboardContentVisibility,
 } from '../../hooks/use-status-data'
-import { toOpenAiChatCompletionsUrl } from '../../lib/api-info'
+import {
+  toOpenAiChatCompletionsUrl,
+  toOpenAiModelsUrl,
+  toQuotaQueryUrl,
+} from '../../lib/api-info'
+import {
+  getEnabledSetupGuideApiIds,
+  SETUP_GUIDE_APIS,
+  type SetupGuideApiId,
+} from '../../lib/setup-guide-apis'
 import { DashboardAutoRefreshToggle } from '../dashboard-auto-refresh-toggle'
 import { AnnouncementsPanel } from './announcements-panel'
 import { ApiInfoPanel } from './api-info-panel'
@@ -86,6 +98,66 @@ const SETUP_GUIDE_CODE_PATTERN = [
   '  console.log(request.output_text)',
   '}',
 ].join('\n')
+
+const QUOTA_QUERY_RESPONSE_EXAMPLE = JSON.stringify(
+  {
+    code: true,
+    message: 'ok',
+    data: {
+      object: 'token_usage',
+      name: 'My API Key',
+      total_granted: 150000,
+      total_used: 110000,
+      total_available: 40000,
+      unlimited_quota: false,
+      daily_quota_limit: 50000,
+      daily_used_quota: 10000,
+      daily_quota_remaining: 40000,
+      expires_at: 0,
+    },
+  },
+  null,
+  2
+)
+
+function buildChatCompletionsResponseExample(model: string): string {
+  return JSON.stringify(
+    {
+      id: 'chatcmpl-example',
+      object: 'chat.completion',
+      created: 1766908800,
+      model,
+      choices: [
+        {
+          index: 0,
+          message: { role: 'assistant', content: 'Hello!' },
+          finish_reason: 'stop',
+        },
+      ],
+      usage: { prompt_tokens: 14, completion_tokens: 3, total_tokens: 17 },
+    },
+    null,
+    2
+  )
+}
+
+function buildModelsResponseExample(model: string): string {
+  return JSON.stringify(
+    {
+      object: 'list',
+      data: [
+        {
+          id: model,
+          object: 'model',
+          created: 1766908800,
+          owned_by: 'new-api',
+        },
+      ],
+    },
+    null,
+    2
+  )
+}
 
 type DashboardActionPath =
   | '/keys'
@@ -113,6 +185,8 @@ interface QuickAction {
 
 interface RequestExample {
   endpoint: string
+  quotaEndpoint: string
+  modelsEndpoint: string
   model: string
   keyName: string
   keyId?: number
@@ -154,6 +228,16 @@ function normalizeEndpoint(sourceUrl?: string): string {
   return toOpenAiChatCompletionsUrl(trimmed)
 }
 
+function normalizeQuotaEndpoint(sourceUrl?: string): string {
+  const trimmed = sourceUrl?.trim()
+  return toQuotaQueryUrl(trimmed || getCurrentOrigin())
+}
+
+function normalizeModelsEndpoint(sourceUrl?: string): string {
+  const trimmed = sourceUrl?.trim()
+  return toOpenAiModelsUrl(trimmed || getCurrentOrigin())
+}
+
 function getPreferredKey(keys: ApiKey[]): ApiKey | null {
   return keys.find((item) => item.status === 1) ?? keys[0] ?? null
 }
@@ -174,6 +258,26 @@ function buildCurlCommand(args: {
     '  -H "Content-Type: application/json" \\',
     `  -H "Authorization: Bearer ${args.apiKey}" \\`,
     `  -d '{"model":"${args.model}","messages":[{"role":"user","content":"Say hello in one sentence."}]}'`,
+  ].join('\n')
+}
+
+function buildQuotaQueryCurlCommand(args: {
+  endpoint: string
+  apiKey: string
+}): string {
+  return [
+    `curl ${args.endpoint} \\`,
+    `  -H "Authorization: Bearer ${args.apiKey}"`,
+  ].join('\n')
+}
+
+function buildModelsCurlCommand(args: {
+  endpoint: string
+  apiKey: string
+}): string {
+  return [
+    `curl ${args.endpoint} \\`,
+    `  -H "Authorization: Bearer ${args.apiKey}"`,
   ].join('\n')
 }
 
@@ -274,22 +378,75 @@ function StartStepItem(props: {
 
 function RequestPreview(props: {
   example: RequestExample
+  enabledApis: SetupGuideApiId[]
   signals: HeroSignal[]
 }) {
   const { t } = useTranslation()
   const shouldReduceMotion = useReducedMotion()
-  const [isCopying, setIsCopying] = useState(false)
+  const [copyingId, setCopyingId] = useState<SetupGuideApiId | null>(null)
   const { copyToClipboard } = useCopyToClipboard({ notify: false })
-  const previewCurl = buildCurlCommand({
-    endpoint: props.example.endpoint,
-    apiKey: props.example.displayKey,
-    model: props.example.model,
-  })
-  const previewLines = previewCurl.split('\n')
-  const handleCopyRequest = async () => {
-    if (!props.example.keyId || isCopying) return
 
-    setIsCopying(true)
+  const buildCurl = (id: SetupGuideApiId, apiKey: string): string => {
+    switch (id) {
+      case 'chat_completions':
+        return buildCurlCommand({
+          endpoint: props.example.endpoint,
+          apiKey,
+          model: props.example.model,
+        })
+      case 'quota_query':
+        return buildQuotaQueryCurlCommand({
+          endpoint: props.example.quotaEndpoint,
+          apiKey,
+        })
+      case 'models':
+        return buildModelsCurlCommand({
+          endpoint: props.example.modelsEndpoint,
+          apiKey,
+        })
+    }
+  }
+
+  const buildResponse = (id: SetupGuideApiId): string => {
+    switch (id) {
+      case 'chat_completions':
+        return buildChatCompletionsResponseExample(props.example.model)
+      case 'quota_query':
+        return QUOTA_QUERY_RESPONSE_EXAMPLE
+      case 'models':
+        return buildModelsResponseExample(props.example.model)
+    }
+  }
+
+  const getExampleIcon = (id: SetupGuideApiId) => {
+    switch (id) {
+      case 'chat_completions':
+        return TerminalSquare
+      case 'quota_query':
+        return Gauge
+      case 'models':
+        return List
+    }
+  }
+
+  const examples = props.enabledApis.flatMap((id) => {
+    const definition = SETUP_GUIDE_APIS.find((api) => api.id === id)
+    if (!definition) return []
+    return [
+      {
+        id,
+        title: t(definition.titleKey),
+        description: t(definition.descriptionKey),
+        curl: buildCurl(id, props.example.displayKey),
+        response: buildResponse(id),
+      },
+    ]
+  })
+
+  const copyExampleCurl = async (id: SetupGuideApiId) => {
+    if (!props.example.keyId || copyingId) return
+
+    setCopyingId(id)
     try {
       const result = await fetchTokenKey(props.example.keyId)
       const key = result.success && result.data?.key ? result.data.key : ''
@@ -298,12 +455,7 @@ function RequestPreview(props: {
         return
       }
 
-      const realCurl = buildCurlCommand({
-        endpoint: props.example.endpoint,
-        apiKey: `sk-${key}`,
-        model: props.example.model,
-      })
-      const copied = await copyToClipboard(realCurl)
+      const copied = await copyToClipboard(buildCurl(id, `sk-${key}`))
       if (copied) {
         toast.success(t('Copied to clipboard'))
       } else {
@@ -312,7 +464,7 @@ function RequestPreview(props: {
     } catch (error) {
       handleServerError(error, t('Failed to copy to clipboard'))
     } finally {
-      setIsCopying(false)
+      setCopyingId(null)
     }
   }
 
@@ -339,7 +491,7 @@ function RequestPreview(props: {
           </IconBadge>
           <div className='min-w-0'>
             <div className='truncate text-sm font-medium'>
-              {t('First API request')}
+              {t('API request examples')}
             </div>
             <div className='text-muted-foreground truncate text-xs'>
               {props.example.ready
@@ -348,45 +500,87 @@ function RequestPreview(props: {
             </div>
           </div>
         </div>
-        {props.example.ready ? (
-          <Button
-            variant='outline'
-            size='sm'
-            className='h-7 gap-1.5 px-2 text-xs'
-            disabled={isCopying}
-            onClick={handleCopyRequest}
-            aria-label={t('Copy ready-to-run curl')}
-          >
-            <Copy data-icon='inline-start' />
-            {isCopying ? t('Loading') : t('Copy')}
-          </Button>
-        ) : (
+        {!props.example.ready && (
           <Button size='sm' variant='outline' render={<Link to='/keys' />}>
             {t('Create API Key')}
           </Button>
         )}
       </div>
 
-      <div className='bg-foreground/[0.035] my-3 rounded-xl p-3 font-mono text-xs'>
-        <div className='mb-2 flex items-center gap-1.5'>
-          <span className='bg-destructive size-2 rounded-full' />
-          <span className='bg-warning size-2 rounded-full' />
-          <span className='bg-success size-2 rounded-full' />
-        </div>
-        <div className='flex flex-col gap-1 overflow-hidden'>
-          {previewLines.map((line) => (
-            <code
-              key={line}
-              className='text-muted-foreground truncate'
-              title={line}
+      {examples.length === 0 ? (
+        <p className='text-muted-foreground mt-3 text-xs'>
+          {t('No API request examples are enabled by the administrator.')}
+        </p>
+      ) : (
+        examples.map((example, index) => {
+          const ExampleIcon = getExampleIcon(example.id)
+          const curlLines = example.curl.split('\n')
+          const isCopying = copyingId === example.id
+          return (
+            <div
+              key={example.id}
+              className={cn('pt-3', index > 0 && 'mt-3 border-t')}
             >
-              {line}
-            </code>
-          ))}
-        </div>
-      </div>
+              <div className='flex items-center justify-between gap-3 pb-2'>
+                <div className='flex min-w-0 items-center gap-2'>
+                  <IconBadge tone='chart-4' size='sm'>
+                    <ExampleIcon />
+                  </IconBadge>
+                  <div className='min-w-0'>
+                    <div className='truncate text-sm font-medium'>
+                      {example.title}
+                    </div>
+                    <div className='text-muted-foreground truncate text-xs'>
+                      {example.description}
+                    </div>
+                  </div>
+                </div>
+                {props.example.ready && (
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className='h-7 gap-1.5 px-2 text-xs'
+                    disabled={copyingId !== null}
+                    onClick={() => copyExampleCurl(example.id)}
+                    aria-label={`${t('Copy ready-to-run curl')}: ${example.title}`}
+                  >
+                    <Copy data-icon='inline-start' />
+                    {isCopying ? t('Loading') : t('Copy')}
+                  </Button>
+                )}
+              </div>
 
-      <div className='grid gap-2'>
+              <div className='bg-foreground/[0.035] rounded-xl p-3 font-mono text-xs'>
+                <div className='text-muted-foreground mb-1.5 text-[10px] font-medium tracking-wider uppercase'>
+                  {t('Request example')}
+                </div>
+                <div className='flex flex-col gap-1 overflow-hidden'>
+                  {curlLines.map((line) => (
+                    <code
+                      key={line}
+                      className='text-muted-foreground truncate'
+                      title={line}
+                    >
+                      {line}
+                    </code>
+                  ))}
+                </div>
+              </div>
+
+              <div className='bg-foreground/[0.035] mt-2 rounded-xl p-3 font-mono text-xs'>
+                <div className='text-muted-foreground mb-1.5 text-[10px] font-medium tracking-wider uppercase'>
+                  {t('Response example')}
+                </div>
+                <pre className='text-muted-foreground overflow-x-auto break-all whitespace-pre-wrap'>
+                  <code>{example.response}</code>
+                </pre>
+              </div>
+            </div>
+          )
+        })
+      )}
+
+      <div className='mt-3 grid gap-2'>
         {props.signals.map((signal) => {
           const Icon = signal.icon
 
@@ -459,6 +653,7 @@ export function OverviewDashboard() {
   const setupGuideId = useId()
   const setupGuideToggleRef = useRef<HTMLButtonElement>(null)
   const user = useAuthStore((state) => state.auth.user)
+  const { status } = useStatus()
   const { items: apiInfoItems } = useApiInfo()
   const {
     apiInfo: showApiInfoPanel,
@@ -588,14 +783,23 @@ export function OverviewDashboard() {
     [apiInfoItems.length, modelsQuery.data, preferredKey, t]
   )
 
+  const enabledSetupGuideApis = useMemo(
+    () => getEnabledSetupGuideApiIds(status?.setup_guide_apis),
+    [status?.setup_guide_apis]
+  )
+
   const requestExample = useMemo<RequestExample>(() => {
     const endpoint = normalizeEndpoint(apiInfoItems[0]?.url)
+    const quotaEndpoint = normalizeQuotaEndpoint(apiInfoItems[0]?.url)
+    const modelsEndpoint = normalizeModelsEndpoint(apiInfoItems[0]?.url)
     const model = modelsQuery.data?.[0] ?? 'gpt-4o-mini'
     const keyName = preferredKey?.name ?? t('No API key yet')
     const ready = Boolean(preferredKey?.id && model)
 
     return {
       endpoint,
+      quotaEndpoint,
+      modelsEndpoint,
       model,
       keyName,
       keyId: preferredKey?.id,
@@ -703,6 +907,7 @@ export function OverviewDashboard() {
 
                       <RequestPreview
                         example={requestExample}
+                        enabledApis={enabledSetupGuideApis}
                         signals={heroSignals}
                       />
                     </div>

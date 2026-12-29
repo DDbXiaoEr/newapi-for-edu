@@ -37,7 +37,10 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
-import { toOpenAiChatCompletionsUrl } from '@/features/dashboard/lib/api-info'
+import {
+  toOpenAiChatCompletionsUrl,
+  toQuotaQueryUrl,
+} from '@/features/dashboard/lib/api-info'
 import { useStatus } from '@/hooks/use-status'
 
 import { useApiKeys } from './api-keys-provider'
@@ -60,20 +63,33 @@ export function ApiKeysPrimaryButtons() {
           description: '',
         },
       ]
-  const addressEntries = addresses.flatMap((address) => {
-    const fullUrl = toOpenAiChatCompletionsUrl(address.url)
-    if (!fullUrl || fullUrl === address.url) {
-      return [address]
-    }
-    return [
-      address,
-      {
-        url: fullUrl,
-        route: `${address.route} · ${t('OpenAI Chat Completions')}`,
-        description: '',
-      },
-    ]
-  })
+  const seenUrls = new Set<string>()
+  const addressEntries = addresses
+    .flatMap((address) => {
+      const entries = [address]
+      const fullUrl = toOpenAiChatCompletionsUrl(address.url)
+      if (fullUrl && fullUrl !== address.url) {
+        entries.push({
+          url: fullUrl,
+          route: `${address.route} · ${t('OpenAI Chat Completions')}`,
+          description: '',
+        })
+      }
+      const quotaUrl = toQuotaQueryUrl(address.url)
+      if (quotaUrl && quotaUrl !== address.url && quotaUrl !== fullUrl) {
+        entries.push({
+          url: quotaUrl,
+          route: `${address.route} · ${t('Quota Query')}`,
+          description: '',
+        })
+      }
+      return entries
+    })
+    .filter((entry) => {
+      if (seenUrls.has(entry.url)) return false
+      seenUrls.add(entry.url)
+      return true
+    })
 
   return (
     <div className='flex flex-wrap gap-2'>

@@ -123,6 +123,27 @@ func TestGetDailyQuotaRemainingIgnoresTotalCapForUnlimitedToken(t *testing.T) {
 	assert.Equal(t, 80, token.GetDailyQuotaRemaining())
 }
 
+func TestGetQuotaQueryRemainingUsesDailyRemainingWhenLimited(t *testing.T) {
+	token := Token{
+		UnlimitedQuota:  true,
+		DailyQuotaLimit: 100,
+		DailyUsedQuota:  20,
+		RemainQuota:     500,
+	}
+	assert.Equal(t, 80, token.GetQuotaQueryRemaining())
+
+	token.DailyQuotaLimit = 0
+	assert.Equal(t, 500, token.GetQuotaQueryRemaining())
+
+	token.UnlimitedQuota = false
+	token.DailyQuotaLimit = 100
+	token.RemainQuota = 30
+	assert.Equal(t, 30, token.GetQuotaQueryRemaining())
+
+	token.DailyUsedQuota = 100
+	assert.Equal(t, 0, token.GetQuotaQueryRemaining())
+}
+
 func TestReserveTokenDailyQuotaWithRedis(t *testing.T) {
 	truncateTables(t)
 	resetBatchUpdateTestState(t)

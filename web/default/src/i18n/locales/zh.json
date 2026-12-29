@@ -7343,6 +7343,23 @@
     "URL Scheme": "URL Scheme",
     "URL template": "URL 模板",
     "URL template is required": "请输入 URL 模板",
-    "Use the placeholders below to insert the current API key, server address, and model.": "使用以下占位符填入当前 API Key、服务器地址和模型。"
+    "Use the placeholders below to insert the current API key, server address, and model.": "使用以下占位符填入当前 API Key、服务器地址和模型。",
+    "Quota Query": "额度查询",
+    "Quota query": "额度查询",
+    "Query today's remaining quota": "查询当天剩余额度",
+    "Copy quota query curl": "复制可直接运行的额度查询 curl",
+    "Request example": "请求示例",
+    "Response example": "返回示例",
+    "Model request": "模型请求",
+    "Send a chat completion request": "发送一次聊天补全请求",
+    "Daily API Key quota query": "单日 API Key 额度查询",
+    "Query today's remaining quota for the API key": "查询 API Key 当天的剩余额度",
+    "Model list": "模型列表",
+    "List models available to the current API key": "获取当前 API Key 可用的模型列表",
+    "Save setup guide settings": "保存设置引导设置",
+    "Choose which API request examples are shown in the setup guide.": "选择在设置引导中展示的 API 请求示例。",
+    "Show {{api}} in setup guide": "在设置引导中显示 {{api}}",
+    "API request examples": "API 请求示例",
+    "No API request examples are enabled by the administrator.": "管理员未开启任何 API 请求示例。"
   }
 }
