@@ -1912,6 +1912,7 @@ newapi_2_-edu/
 │   │   │   │   │   │   │   ├── new-api-channel.test.ts
 │   │   │   │   │   │   │   ├── priority-preview.test.ts
 │   │   │   │   │   │   │   ├── task-plugin-base-url.test.ts
+│   │   │   │   │   │   │   ├── xiaomi-mimo-channel.test.ts
 │   │   │   │   │   │   ├── advanced-custom.ts
 │   │   │   │   │   │   ├── channel-actions.ts
 │   │   │   │   │   │   ├── channel-configuration.ts
