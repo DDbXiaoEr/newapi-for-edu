@@ -20,9 +20,7 @@ import {
   Bot,
   Code2,
   FileText,
-  Globe,
   Link2,
-  MessageSquare,
   Sparkles,
   SquareTerminal,
   type LucideIcon,
@@ -42,9 +40,6 @@ export function getBuiltinClientIcon(clientId: string): LucideIcon {
 }
 
 export function getClientIcon(client: ClientOption): LucideIcon {
-  if (client.kind === 'preset') {
-    return client.preset.type === 'web' ? Globe : MessageSquare
-  }
   if (client.kind === 'custom') {
     return client.client.method === 'config-file' ? FileText : Link2
   }

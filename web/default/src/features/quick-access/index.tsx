@@ -50,7 +50,7 @@ import {
 
 export function QuickAccess() {
   const { t } = useTranslation()
-  const { chatPresets, serverAddress } = useChatPresets()
+  const { serverAddress } = useChatPresets()
   const clientConfigs = useQuickAccessConfig()
   const {
     keyOptions,
@@ -92,20 +92,8 @@ export function QuickAccess() {
         return null
       })
       .filter((client) => client !== null)
-    const presets: ClientOption[] = chatPresets
-      .filter(
-        (preset) =>
-          preset.type !== 'fluent' &&
-          preset.url.trim().toLowerCase() !== 'ccswitch'
-      )
-      .map((preset) => ({
-        id: `preset:${preset.id}`,
-        name: preset.name,
-        kind: 'preset',
-        preset,
-      }))
-    return [...configured, ...presets]
-  }, [chatPresets, clientConfigs])
+    return configured
+  }, [clientConfigs])
 
   const [selectedId, setSelectedId] = useState('builtin:opencode')
   const [useFullOpenAiPath, setUseFullOpenAiPath] = useState(false)

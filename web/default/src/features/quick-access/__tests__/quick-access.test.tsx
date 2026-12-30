@@ -455,7 +455,7 @@ describe('QuickAccess page', () => {
     )
   }
 
-  it('lists built-in clients and configured presets as selectable buttons', async () => {
+  it('lists built-in clients without showing chat presets on the Quick Access page', async () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: 'Quick Access' })).toBeVisible()
@@ -463,7 +463,9 @@ describe('QuickAccess page', () => {
     expect(screen.getByRole('button', { name: 'Claude Code' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Codex' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'WorkBuddy' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Cherry Studio' })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Cherry Studio' })
+    ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Codex' }))
     await waitFor(() =>
@@ -633,7 +635,9 @@ describe('QuickAccess page', () => {
     expect(
       screen.queryByRole('button', { name: 'WorkBuddy' })
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Cherry Studio' })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Cherry Studio' })
+    ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Claude Code' }))
     await waitFor(() =>

@@ -17,12 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ArrowDown, ArrowUp, FileText, Link2, Plus } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StaticDataTable } from '@/components/data-table/static/static-data-table'
 import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -33,7 +32,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { useChatPresets } from '@/features/chat/hooks/use-chat-presets'
 import { getBuiltinClientIcon } from '@/features/quick-access/components/client-icon'
 import {
   BUILTIN_CLIENTS,
@@ -62,7 +60,6 @@ export function QuickAccessSettingsSection(
 ) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
-  const { chatPresets } = useChatPresets()
   const [clients, setClients] = useState<QuickAccessClientConfig[]>(() =>
     buildQuickAccessEditorConfigs(props.defaultValue)
   )
@@ -73,16 +70,6 @@ export function QuickAccessSettingsSection(
   useEffect(() => {
     setClients(buildQuickAccessEditorConfigs(props.defaultValue))
   }, [props.defaultValue])
-
-  const quickAccessPresets = useMemo(
-    () =>
-      chatPresets.filter(
-        (preset) =>
-          preset.type !== 'fluent' &&
-          preset.url.trim().toLowerCase() !== 'ccswitch'
-      ),
-    [chatPresets]
-  )
 
   const updateClient = (
     id: string,
@@ -332,28 +319,6 @@ export function QuickAccessSettingsSection(
           },
         ]}
       />
-
-      <div className='space-y-2 rounded-lg border p-4'>
-        <h3 className='text-sm font-medium'>{t('Chat preset clients')}</h3>
-        <p className='text-muted-foreground text-xs'>
-          {t(
-            'Chat presets configured in Chat Presets also appear on the Quick Access page as URL Scheme clients.'
-          )}
-        </p>
-        {quickAccessPresets.length > 0 ? (
-          <div className='flex flex-wrap gap-2'>
-            {quickAccessPresets.map((preset) => (
-              <Badge key={preset.id} variant='secondary'>
-                {preset.name}
-              </Badge>
-            ))}
-          </div>
-        ) : (
-          <p className='text-muted-foreground text-xs'>
-            {t('No chat presets configured')}
-          </p>
-        )}
-      </div>
 
       <QuickAccessClientDialog
         open={dialogOpen}

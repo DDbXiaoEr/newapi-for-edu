@@ -33,6 +33,7 @@ import {
   act,
   cleanup,
   render,
+  renderHook,
   screen,
   within,
   waitFor,
@@ -524,4 +525,28 @@ it('keeps mobile quota readable and opens complete model and IP restrictions by 
   details = await screen.findByRole('dialog')
   expect(within(details).getByText('192.0.2.1')).toBeVisible()
   expect(within(details).getByText('2001:db8::1')).toBeVisible()
+})
+
+it('fits the expires column before the pinned actions within the desktop table width', () => {
+  const { result } = renderHook(() => useApiKeysColumns(now), {
+    wrapper: ({ children }) => (
+      <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+    ),
+  })
+
+  const columns = result.current
+  const expiresIndex = columns.findIndex(
+    (column) =>
+      'accessorKey' in column && column.accessorKey === 'expired_time'
+  )
+  const actionsIndex = columns.findIndex((column) => column.id === 'actions')
+
+  expect(expiresIndex).toBeGreaterThan(-1)
+  expect(actionsIndex).toBe(expiresIndex + 1)
+
+  const desktopWidth = columns
+    .filter((column) => column.id !== 'actions')
+    .reduce((total, column) => total + (column.size ?? 0), 0)
+
+  expect(desktopWidth).toBeLessThanOrEqual(1000)
 })

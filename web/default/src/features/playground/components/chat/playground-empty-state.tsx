@@ -16,31 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import {
-  BarChartIcon,
-  CodeSquareIcon,
-  GraduationCapIcon,
-  MessageSquarePlusIcon,
-  NotepadTextIcon,
-} from 'lucide-react'
+import { MessageSquarePlusIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
-
-type PlaygroundEmptyStateProps = {
-  onSelectPrompt: (prompt: string) => void
-}
-
-const starterPrompts = [
-  { icon: BarChartIcon, text: 'Analyze data' },
-  { icon: NotepadTextIcon, text: 'Summarize text' },
-  { icon: CodeSquareIcon, text: 'Code' },
-  { icon: GraduationCapIcon, text: 'Get advice' },
-]
-
-export function PlaygroundEmptyState({
-  onSelectPrompt,
-}: PlaygroundEmptyStateProps) {
+export function PlaygroundEmptyState() {
   const { t } = useTranslation()
 
   return (
@@ -59,24 +38,6 @@ export function PlaygroundEmptyState({
               'Test a model with a starter prompt, or write your own request below.'
             )}
           </p>
-        </div>
-
-        <div className='grid gap-2 sm:grid-cols-2'>
-          {starterPrompts.map(({ icon: Icon, text }) => {
-            const prompt = t(text)
-
-            return (
-              <Button
-                className='h-auto min-h-11 justify-start gap-2 px-3 py-2.5 text-left whitespace-normal'
-                key={text}
-                onClick={() => onSelectPrompt(prompt)}
-                variant='outline'
-              >
-                <Icon className='text-muted-foreground size-4' />
-                <span>{prompt}</span>
-              </Button>
-            )
-          })}
         </div>
       </div>
     </div>

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { resolveChatUrl, type ChatPreset } from '@/features/chat/lib/chat-links'
+import { resolveChatUrl } from '@/features/chat/lib/chat-links'
 import type { CCSwitchApp } from '@/features/keys/lib/cc-switch'
 
 export type QuickAccessContext = {
@@ -75,7 +75,6 @@ export type ClientOption =
       kind: 'custom'
       client: QuickAccessClientConfig
     }
-  | { id: string; name: string; kind: 'preset'; preset: ChatPreset }
 
 export const QUICK_ACCESS_METHOD_OPTIONS = [
   { value: 'url-scheme', labelKey: 'URL Scheme' },

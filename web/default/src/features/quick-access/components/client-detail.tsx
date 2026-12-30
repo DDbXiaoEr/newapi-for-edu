@@ -16,17 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, Download, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import {
-  chatLinkRequiresApiKey,
-  resolveChatUrl,
-} from '@/features/chat/lib/chat-links'
+import { chatLinkRequiresApiKey } from '@/features/chat/lib/chat-links'
 import { buildCCSwitchImportUrl } from '@/features/keys/lib/cc-switch'
 
 import {
@@ -231,71 +227,6 @@ function BuiltinDetail(props: {
   )
 }
 
-function PresetDetail(props: {
-  client: ClientOption & { kind: 'preset' }
-  ctx: QuickAccessContext
-  hasApiKey: boolean
-}) {
-  const { t } = useTranslation()
-  const preset = props.client.preset
-  const Icon = getClientIcon(props.client)
-  const needsKey = chatLinkRequiresApiKey(preset.url)
-  const disabled = needsKey && !props.hasApiKey
-  const resolvedUrl = disabled
-    ? ''
-    : resolveChatUrl({
-        template: preset.url,
-        apiKey: needsKey ? props.ctx.apiKey : undefined,
-        serverAddress: props.ctx.serverAddress,
-      })
-
-  return (
-    <div className='space-y-4'>
-      <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-        <Icon className='size-5 shrink-0' aria-hidden='true' />
-        <h2 className='text-lg font-semibold'>{preset.name}</h2>
-      </div>
-      <p className='text-muted-foreground text-sm'>
-        {t(
-          'This chat client was configured by your administrator. Open it below.'
-        )}
-      </p>
-
-      {preset.type === 'web' ? (
-        <Button
-          size='sm'
-          render={<Link to='/chat/$chatId' params={{ chatId: preset.id }} />}
-        >
-          <ExternalLink className='size-4' aria-hidden='true' />
-          {t('Open in chat')}
-        </Button>
-      ) : (
-        <div className='space-y-2'>
-          <Button
-            size='sm'
-            disabled={disabled}
-            onClick={() => {
-              if (resolvedUrl) window.open(resolvedUrl, '_blank', 'noopener')
-            }}
-          >
-            <ExternalLink className='size-4' aria-hidden='true' />
-            {t('Open')}
-          </Button>
-          {disabled ? (
-            <p className='text-destructive text-xs'>
-              {t(
-                'No enabled API key found. Create or enable one before opening this client.'
-              )}
-            </p>
-          ) : (
-            <SnippetBlock title={t('Generated link')} value={resolvedUrl} />
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
 function CustomDetail(props: {
   client: ClientOption & { kind: 'custom' }
   ctx: QuickAccessContext
@@ -388,17 +319,8 @@ export function ClientDetail(props: {
       />
     )
   }
-  if (props.client.kind === 'custom') {
-    return (
-      <CustomDetail
-        client={props.client}
-        ctx={props.ctx}
-        hasApiKey={props.hasApiKey}
-      />
-    )
-  }
   return (
-    <PresetDetail
+    <CustomDetail
       client={props.client}
       ctx={props.ctx}
       hasApiKey={props.hasApiKey}

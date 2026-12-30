@@ -92,7 +92,8 @@ describe('QuickAccessSettingsSection', () => {
     expect(
       screen.getByRole('combobox', { name: 'Access method for OpenCode' })
     ).toHaveTextContent('URL Scheme')
-    expect(screen.getByText('Cherry Studio')).toBeVisible()
+    expect(screen.queryByText('Cherry Studio')).not.toBeInTheDocument()
+    expect(screen.queryByText('Chat preset clients')).not.toBeInTheDocument()
   })
 
   it('saves enabled state and access method changes', async () => {

@@ -76,7 +76,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
       cell: ({ row }) => (
         <span className='font-medium'>{row.getValue('name')}</span>
       ),
-      size: 180,
+      size: 120,
       meta: { mobileTitle: true },
     },
     {
@@ -95,7 +95,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         )
       },
       filterFn: (row, id, value) => value.includes(String(row.getValue(id))),
-      size: 120,
+      size: 80,
       meta: { mobileBadge: true },
     },
     {
@@ -104,15 +104,15 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
       header: t('API Key'),
       cell: ({ row }) => <ApiKeyCell apiKey={row.original} />,
       enableSorting: false,
-      size: 260,
+      size: 155,
     },
     {
       id: 'quota',
       accessorKey: 'remain_quota',
       header: `${t('Quota')} (${quotaUnit})`,
       cell: ({ row }) => <ApiKeyQuotaCell apiKey={row.original} now={now} />,
-      size: 260,
-      minSize: 260,
+      size: 170,
+      minSize: 170,
     },
     {
       id: 'model_limits',
@@ -120,7 +120,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
       header: t('Models'),
       cell: ({ row }) => <ModelLimitsCell apiKey={row.original} />,
       enableSorting: false,
-      size: 160,
+      size: 80,
       meta: { mobileHidden: true },
     },
     {
@@ -129,7 +129,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
       header: t('IP Restriction'),
       cell: ({ row }) => <IpRestrictionsCell apiKey={row.original} />,
       enableSorting: false,
-      size: 160,
+      size: 80,
       meta: { mobileHidden: true },
     },
     {
@@ -137,7 +137,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
       accessorKey: 'created_time',
       header: t('Time'),
       cell: ({ row }) => <ApiKeyActivityCell apiKey={row.original} now={now} />,
-      size: 220,
+      size: 145,
       meta: { mobileHidden: true },
     },
     {
@@ -169,7 +169,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
           />
         )
       },
-      size: 180,
+      size: 110,
       meta: { mobileHidden: true },
     },
     {

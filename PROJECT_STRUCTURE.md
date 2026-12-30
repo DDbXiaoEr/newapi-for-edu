@@ -2183,6 +2183,8 @@ newapi_2_-edu/
 │   │   │   │   ├── playground/
 │   │   │   │   │   ├── components/
 │   │   │   │   │   │   ├── chat/
+│   │   │   │   │   │   │   ├── __tests__/
+│   │   │   │   │   │   │   │   ├── playground-empty-state.test.tsx
 │   │   │   │   │   │   │   ├── playground-chat.tsx
 │   │   │   │   │   │   │   ├── playground-empty-state.tsx
 │   │   │   │   │   │   ├── input/
