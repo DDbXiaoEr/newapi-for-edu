@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/oauth"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
@@ -291,8 +292,9 @@ func TestLoginCachesShortLDAPPasswordForExistingUser(t *testing.T) {
 	}
 
 	authenticateLDAP = func(ctx context.Context, identifier string, password string) (*service.LDAPUser, error) {
-		t.Fatalf("expected subsequent login to use cached local password")
-		return nil, nil
+		// The cached local password still authenticates the user; LDAP is only
+		// consulted here to refresh a missing email from the directory.
+		return &service.LDAPUser{Username: "alice"}, nil
 	}
 	recorder, _ = performLoginRequest(t, `{"username":"alice","password":"shortpw"}`)
 	if err := common.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
@@ -301,6 +303,82 @@ func TestLoginCachesShortLDAPPasswordForExistingUser(t *testing.T) {
 	if !response.Success {
 		t.Fatalf("expected cached short password to log in locally, got body: %s", recorder.Body.String())
 	}
+}
+
+func TestLoginSyncsLDAPProfileOnNextLogin(t *testing.T) {
+	_ = setupLoginControllerTestDB(t)
+
+	originalAuthenticateLDAP := authenticateLDAP
+	originalLDAPSettings := *system_setting.GetLDAPSettings()
+	t.Cleanup(func() {
+		authenticateLDAP = originalAuthenticateLDAP
+		*system_setting.GetLDAPSettings() = originalLDAPSettings
+	})
+
+	system_setting.GetLDAPSettings().Enabled = true
+	authenticateLDAP = func(ctx context.Context, identifier string, password string) (*service.LDAPUser, error) {
+		return &service.LDAPUser{
+			Username:    "ldap-no-email",
+			DisplayName: "Directory Name",
+			Email:       "",
+		}, nil
+	}
+
+	recorder, _ := performLoginRequest(t, `{"username":"ldap-no-email","password":"shortpw"}`)
+	var response struct {
+		Success bool `json:"success"`
+		Data    struct {
+			User struct {
+				ID    int    `json:"id"`
+				Email string `json:"email"`
+			} `json:"user"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success, recorder.Body.String())
+	require.Empty(t, response.Data.User.Email)
+	user := fetchUserByID(t, response.Data.User.ID)
+	require.Empty(t, user.Email)
+
+	authenticateLDAP = func(ctx context.Context, identifier string, password string) (*service.LDAPUser, error) {
+		return &service.LDAPUser{
+			Username:    "ldap-no-email",
+			DisplayName: "Updated Dir Name",
+			Email:       "ldap-no-email@example.com",
+		}, nil
+	}
+	recorder, _ = performLoginRequest(t, `{"username":"ldap-no-email","password":"shortpw"}`)
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success, recorder.Body.String())
+
+	stored := fetchUserByID(t, user.Id)
+	require.Equal(t, "ldap-no-email@example.com", stored.Email)
+	require.Equal(t, "Updated Dir Name", stored.DisplayName)
+}
+
+func TestApplyCASProfileSyncsExistingUserOnLogin(t *testing.T) {
+	db := setupLoginControllerTestDB(t)
+	user := seedLoginUser(t, db, "cas-user", "password", common.UserStatusEnabled)
+
+	applyCASProfile(&oauth.CasProvider{}, user, &oauth.OAuthUser{
+		ProviderUserID: "cas-user",
+		Username:       "cas-user",
+		DisplayName:    "CAS Display",
+		Email:          "",
+	})
+	stored := fetchUserByID(t, user.Id)
+	require.Empty(t, stored.Email)
+	require.Equal(t, "CAS Display", stored.DisplayName)
+
+	applyCASProfile(&oauth.CasProvider{}, user, &oauth.OAuthUser{
+		ProviderUserID: "cas-user",
+		Username:       "cas-user",
+		DisplayName:    "CAS Updated",
+		Email:          "CAS-User@Example.com",
+	})
+	stored = fetchUserByID(t, user.Id)
+	require.Equal(t, "cas-user@example.com", stored.Email)
+	require.Equal(t, "CAS Updated", stored.DisplayName)
 }
 
 func TestLoginDisabledUserRejectsLDAPFallback(t *testing.T) {

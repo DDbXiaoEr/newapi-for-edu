@@ -107,6 +107,7 @@ type User struct {
 	DeletedAt             gorm.DeletedAt             `gorm:"index"`
 	LinuxDOId             string                     `json:"linux_do_id" gorm:"column:linux_do_id;index"`
 	CasId                 string                     `json:"cas_id" gorm:"column:cas_id;index"`
+	LdapId                string                     `json:"ldap_id" gorm:"column:ldap_id;index"`
 	Setting               string                     `json:"setting" gorm:"type:text;column:setting"`
 	Remark                string                     `json:"remark,omitempty" gorm:"type:varchar(255)" validate:"max=255"`
 	StripeCustomer        string                     `json:"stripe_customer" gorm:"type:varchar(64);column:stripe_customer;index"`
@@ -704,6 +705,80 @@ func BindEmailToUser(user *User, email string) error {
 		return err
 	}
 	return updateUserCache(*user)
+}
+
+// SyncExternalAuthProfile refreshes local profile fields from an external
+// directory (LDAP/CAS) on later logins. Empty incoming values never clear
+// existing local data; an email already owned by another account is skipped
+// while other profile updates still apply.
+func SyncExternalAuthProfile(user *User, email string, displayName string) error {
+	if user == nil || user.Id <= 0 {
+		return nil
+	}
+	email = NormalizeEmail(email)
+	if len([]rune(email)) > 50 {
+		email = ""
+	}
+	displayName = strings.TrimSpace(displayName)
+	if runes := []rune(displayName); len(runes) > UserNameMaxLength {
+		displayName = string(runes[:UserNameMaxLength])
+	}
+
+	updates := map[string]any{}
+	displayNameChanged := displayName != "" && displayName != user.DisplayName
+	if displayNameChanged {
+		updates["display_name"] = displayName
+	}
+	emailChanged := email != "" && email != NormalizeEmail(user.Email)
+
+	applyUpdates := func(values map[string]any) error {
+		if len(values) == 0 {
+			return nil
+		}
+		if err := DB.Model(&User{}).Where("id = ?", user.Id).Updates(values).Error; err != nil {
+			return err
+		}
+		if displayNameChanged {
+			user.DisplayName = displayName
+		}
+		if _, ok := values["email"]; ok {
+			user.Email = email
+		}
+		if fresh, err := GetUserById(user.Id, false); err == nil {
+			return updateUserCache(*fresh)
+		}
+		return nil
+	}
+
+	if !emailChanged {
+		return applyUpdates(updates)
+	}
+
+	updates["email"] = email
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		return withNormalizedEmailLock(tx, email, func(tx *gorm.DB) error {
+			if err := ensureEmailAvailableWithTx(tx, email, user.Id); err != nil {
+				return err
+			}
+			return tx.Model(&User{}).Where("id = ?", user.Id).Updates(updates).Error
+		})
+	})
+	if err != nil {
+		if errors.Is(err, ErrEmailAlreadyTaken) {
+			common.SysLog(fmt.Sprintf("external auth email sync skipped for user %d: email already taken", user.Id))
+			delete(updates, "email")
+			return applyUpdates(updates)
+		}
+		return err
+	}
+	if displayNameChanged {
+		user.DisplayName = displayName
+	}
+	user.Email = email
+	if fresh, err := GetUserById(user.Id, false); err == nil {
+		return updateUserCache(*fresh)
+	}
+	return nil
 }
 
 func ensureEmailAvailableWithTx(tx *gorm.DB, email string, excludeUserID int) error {
@@ -1367,6 +1442,20 @@ func UpdateUserPasswordById(userId int, password string) error {
 		return err
 	}
 	if err := DB.Model(&User{}).Where("id = ?", userId).Update("password", hashedPassword).Error; err != nil {
+		return err
+	}
+	if user, err := GetUserById(userId, false); err == nil {
+		return updateUserCache(*user)
+	}
+	return nil
+}
+
+func UpdateUserLdapIdById(userId int, ldapId string) error {
+	ldapId = strings.TrimSpace(ldapId)
+	if userId <= 0 || ldapId == "" {
+		return errors.New("invalid user id or ldap id")
+	}
+	if err := DB.Model(&User{}).Where("id = ?", userId).Update("ldap_id", ldapId).Error; err != nil {
 		return err
 	}
 	if user, err := GetUserById(userId, false); err == nil {

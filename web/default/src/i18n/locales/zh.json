@@ -7360,6 +7360,9 @@
     "Choose which API request examples are shown in the setup guide.": "选择在设置引导中展示的 API 请求示例。",
     "Show {{api}} in setup guide": "在设置引导中显示 {{api}}",
     "API request examples": "API 请求示例",
-    "No API request examples are enabled by the administrator.": "管理员未开启任何 API 请求示例。"
+    "No API request examples are enabled by the administrator.": "管理员未开启任何 API 请求示例。",
+    "Email not set": "邮箱未设置",
+    "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "您的账号尚未设置邮箱，请前往身份认证平台设置邮箱，下次登录时会自动同步邮箱信息。",
+    "Ongoing": "进行中"
   }
 }

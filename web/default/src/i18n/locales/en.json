@@ -7360,6 +7360,9 @@
     "Choose which API request examples are shown in the setup guide.": "Choose which API request examples are shown in the setup guide.",
     "Show {{api}} in setup guide": "Show {{api}} in setup guide",
     "API request examples": "API request examples",
-    "No API request examples are enabled by the administrator.": "No API request examples are enabled by the administrator."
+    "No API request examples are enabled by the administrator.": "No API request examples are enabled by the administrator.",
+    "Email not set": "Email not set",
+    "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.",
+    "Ongoing": "Ongoing"
   }
 }

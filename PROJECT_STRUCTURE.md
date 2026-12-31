@@ -1738,7 +1738,9 @@ newapi_2_-edu/
 │   │   │   │   ├── auth/
 │   │   │   │   │   ├── __tests__/
 │   │   │   │   │   │   ├── auth-layout.test.tsx
+│   │   │   │   │   │   ├── external-auth-email-notice.test.tsx
 │   │   │   │   │   ├── components/
+│   │   │   │   │   │   ├── external-auth-email-notice.tsx
 │   │   │   │   │   │   ├── legal-consent.tsx
 │   │   │   │   │   │   ├── oauth-callback-screen.tsx
 │   │   │   │   │   │   ├── oauth-providers.tsx

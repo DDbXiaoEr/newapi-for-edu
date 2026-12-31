@@ -7302,6 +7302,9 @@
     "Choose which API request examples are shown in the setup guide.": "Choisissez les exemples de requêtes API affichés dans le guide de configuration.",
     "Show {{api}} in setup guide": "Afficher {{api}} dans le guide de configuration",
     "API request examples": "Exemples de requêtes API",
-    "No API request examples are enabled by the administrator.": "Aucun exemple de requête API n'est activé par l'administrateur."
+    "No API request examples are enabled by the administrator.": "Aucun exemple de requête API n'est activé par l'administrateur.",
+    "Email not set": "E-mail non défini",
+    "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "Votre compte n'a pas encore défini d'adresse e-mail. Veuillez définir votre adresse e-mail sur la plateforme d'authentification d'identité. Votre adresse e-mail sera synchronisée automatiquement lors de votre prochaine connexion.",
+    "Ongoing": "En cours"
   }
 }

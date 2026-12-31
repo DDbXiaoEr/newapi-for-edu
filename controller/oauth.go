@@ -326,6 +326,7 @@ func handleOAuthLogin(c *gin.Context, provider oauth.Provider, oauthUser *oauth.
 	user, migration, err := findOrCreateOAuthUser(c, provider, oauthUser, token, payload.AffiliateCode)
 	if err == nil {
 		applyCASGroup(provider, user, oauthUser)
+		applyCASProfile(provider, user, oauthUser)
 	}
 	if err != nil {
 		if errors.Is(err, model.ErrEmailAlreadyTaken) {
@@ -617,6 +618,13 @@ func applyCASGroup(provider oauth.Provider, user *model.User, oauthUser *oauth.O
 		return
 	}
 	user.Group = group
+}
+
+func applyCASProfile(provider oauth.Provider, user *model.User, oauthUser *oauth.OAuthUser) {
+	if provider == nil || provider.GetProviderPrefix() != "cas_" || user == nil || oauthUser == nil {
+		return
+	}
+	syncExternalUserProfile(user, oauthUser.Email, oauthUser.DisplayName)
 }
 
 func assignedCASGroup(provider oauth.Provider, oauthUser *oauth.OAuthUser) string {

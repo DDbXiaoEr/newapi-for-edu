@@ -54,6 +54,23 @@ func GetPasswordEncryptionKey(c *gin.Context) {
 
 var authenticateLDAP = service.AuthenticateLDAP
 
+type loginMethodContextKey struct{}
+
+type loginMethodTracker struct {
+	method string
+}
+
+func trackLoginMethod(ctx context.Context) (context.Context, *loginMethodTracker) {
+	tracker := &loginMethodTracker{method: "password"}
+	return context.WithValue(ctx, loginMethodContextKey{}, tracker), tracker
+}
+
+func markLDAPLoginMethod(ctx context.Context) {
+	if tracker, ok := ctx.Value(loginMethodContextKey{}).(*loginMethodTracker); ok && tracker != nil {
+		tracker.method = "ldap"
+	}
+}
+
 func Login(c *gin.Context) {
 	if !common.PasswordLoginEnabled && !system_setting.GetLDAPSettings().Enabled {
 		common.ApiErrorI18n(c, i18n.MsgUserPasswordLoginDisabled)
@@ -82,7 +99,8 @@ func Login(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	user, err := authenticateLoginUser(c.Request.Context(), username, password)
+	loginCtx, loginMethod := trackLoginMethod(c.Request.Context())
+	user, err := authenticateLoginUser(loginCtx, username, password)
 	if err != nil {
 		switch {
 		case errors.Is(err, model.ErrDatabase):
@@ -94,6 +112,9 @@ func Login(c *gin.Context) {
 			common.ApiErrorI18n(c, i18n.MsgUserUsernameOrPasswordError)
 		}
 		return
+	}
+	if loginMethod != nil && loginMethod.method != "" {
+		c.Set("login_method", loginMethod.method)
 	}
 
 	setupLogin(user, nil, c)
@@ -111,6 +132,18 @@ func authenticateLoginUser(ctx context.Context, identifier string, password stri
 			return nil, model.ErrInvalidCredentials
 		}
 		if common.PasswordLoginEnabled && common.ValidatePasswordAndHash(password, localUser.Password) {
+			// LDAP logins cache the directory password locally, so later logins
+			// normally stay local. For directory-backed accounts (or accounts
+			// still missing an email), refresh the directory profile so changes
+			// made on the platform are picked up on the next login.
+			if system_setting.GetLDAPSettings().Enabled &&
+				(localUser.LdapId != "" || strings.TrimSpace(localUser.Email) == "") {
+				if ldapUser, ldapErr := authenticateLDAP(ctx, identifier, password); ldapErr == nil && ldapUser != nil {
+					markLDAPLoginMethod(ctx)
+					applyLDAPGroup(localUser, ldapUser)
+					syncLDAPUserProfile(localUser, ldapUser)
+				}
+			}
 			return localUser, nil
 		}
 		return authenticateViaLDAP(ctx, identifier, password, localUser)
@@ -135,9 +168,12 @@ func authenticateViaLDAP(ctx context.Context, identifier string, password string
 		return nil, model.ErrInvalidCredentials
 	}
 
+	markLDAPLoginMethod(ctx)
+
 	if localUser != nil {
 		cacheLDAPPassword(localUser.Id, identifier, password)
 		applyLDAPGroup(localUser, ldapUser)
+		syncLDAPUserProfile(localUser, ldapUser)
 		return localUser, nil
 	}
 
@@ -151,10 +187,38 @@ func authenticateViaLDAP(ctx context.Context, identifier string, password string
 		}
 		cacheLDAPPassword(mappedUser.Id, identifier, password)
 		applyLDAPGroup(mappedUser, ldapUser)
+		syncLDAPUserProfile(mappedUser, ldapUser)
 		return mappedUser, nil
 	}
 
 	return createUserFromLDAP(ldapUser, identifier, password)
+}
+
+func syncLDAPUserProfile(user *model.User, ldapUser *service.LDAPUser) {
+	if user == nil || ldapUser == nil {
+		return
+	}
+	ldapID := strings.TrimSpace(ldapUser.DN)
+	if ldapID == "" {
+		ldapID = strings.TrimSpace(ldapUser.Username)
+	}
+	if ldapID != "" && user.LdapId != ldapID {
+		if err := model.UpdateUserLdapIdById(user.Id, ldapID); err != nil {
+			common.SysLog(fmt.Sprintf("LDAP identity sync skipped for user %d: %v", user.Id, err))
+		} else {
+			user.LdapId = ldapID
+		}
+	}
+	syncExternalUserProfile(user, ldapUser.Email, ldapUser.DisplayName)
+}
+
+func syncExternalUserProfile(user *model.User, email string, displayName string) {
+	if user == nil || user.Id <= 0 {
+		return
+	}
+	if err := model.SyncExternalAuthProfile(user, email, displayName); err != nil {
+		common.SysLog(fmt.Sprintf("external auth profile sync skipped for user %d: %v", user.Id, err))
+	}
 }
 
 func applyLDAPGroup(user *model.User, ldapUser *service.LDAPUser) {
@@ -222,6 +286,11 @@ func createUserFromLDAP(ldapUser *service.LDAPUser, identifier string, password 
 		group = "default"
 	}
 
+	ldapID := strings.TrimSpace(ldapUser.DN)
+	if ldapID == "" {
+		ldapID = strings.TrimSpace(ldapUser.Username)
+	}
+
 	user := &model.User{
 		Username:              username,
 		Password:              hashedPassword,
@@ -231,6 +300,7 @@ func createUserFromLDAP(ldapUser *service.LDAPUser, identifier string, password 
 		Status:                common.UserStatusEnabled,
 		Group:                 group,
 		Quota:                 common.QuotaForNewUser,
+		LdapId:                ldapID,
 	}
 	if email := strings.TrimSpace(ldapUser.Email); email != "" && len([]rune(email)) <= 50 && !model.IsEmailAlreadyTaken(email) {
 		user.Email = email

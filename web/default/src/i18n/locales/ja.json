@@ -7302,6 +7302,9 @@
     "Choose which API request examples are shown in the setup guide.": "セットアップガイドに表示する API リクエスト例を選択します。",
     "Show {{api}} in setup guide": "セットアップガイドに {{api}} を表示",
     "API request examples": "API リクエスト例",
-    "No API request examples are enabled by the administrator.": "管理者によって有効化された API リクエスト例はありません。"
+    "No API request examples are enabled by the administrator.": "管理者によって有効化された API リクエスト例はありません。",
+    "Email not set": "メールアドレス未設定",
+    "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "アカウントにメールアドレスが設定されていません。認証プラットフォームでメールアドレスを設定してください。次回ログイン時に自動的に同期されます。",
+    "Ongoing": "進行中"
   }
 }
