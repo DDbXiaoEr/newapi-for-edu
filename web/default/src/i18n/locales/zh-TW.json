@@ -7305,6 +7305,7 @@
     "No API request examples are enabled by the administrator.": "管理員未開啟任何 API 請求範例。",
     "Email not set": "郵箱未設定",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "您的賬號尚未設定郵箱，請前往身份認證平台設定郵箱，下次登入時會自動同步郵箱資訊。",
-    "Ongoing": "進行中"
+    "Ongoing": "進行中",
+    "Mark all as read": "全部標為已讀"
   }
 }

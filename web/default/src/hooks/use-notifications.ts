@@ -132,6 +132,13 @@ export function useNotifications() {
     }
   }
 
+  const markAllAsRead = () => {
+    if (noticeContent) {
+      markNoticeRead(noticeContent)
+    }
+    markAnnouncementsAsRead()
+  }
+
   // Handle popover open
   const handleOpenPopover = (tab?: 'notice' | 'announcements') => {
     const nextTab = tab || activeTab
@@ -186,6 +193,7 @@ export function useNotifications() {
     // Actions
     openPopover: handleOpenPopover,
     closePopover: () => setPopoverOpen(false),
+    markAllAsRead,
     refetchNotice,
   }
 }

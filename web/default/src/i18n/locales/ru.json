@@ -7305,6 +7305,7 @@
     "No API request examples are enabled by the administrator.": "Администратор не включил ни одного примера API-запросов.",
     "Email not set": "Электронная почта не указана",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "В вашей учетной записи еще не указан адрес электронной почты. Укажите адрес электронной почты на платформе аутентификации. Он будет автоматически синхронизирован при следующем входе.",
-    "Ongoing": "В процессе"
+    "Ongoing": "В процессе",
+    "Mark all as read": "Отметить все как прочитанные"
   }
 }

@@ -7363,6 +7363,7 @@
     "No API request examples are enabled by the administrator.": "No API request examples are enabled by the administrator.",
     "Email not set": "Email not set",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.",
-    "Ongoing": "Ongoing"
+    "Ongoing": "Ongoing",
+    "Mark all as read": "Mark all as read"
   }
 }

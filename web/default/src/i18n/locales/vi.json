@@ -7305,6 +7305,7 @@
     "No API request examples are enabled by the administrator.": "Quản trị viên chưa bật ví dụ yêu cầu API nào.",
     "Email not set": "Chưa thiết lập email",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "Tài khoản của bạn chưa thiết lập địa chỉ email. Vui lòng thiết lập địa chỉ email trên nền tảng xác thực danh tính. Email sẽ được tự động đồng bộ trong lần đăng nhập tiếp theo.",
-    "Ongoing": "Đang diễn ra"
+    "Ongoing": "Đang diễn ra",
+    "Mark all as read": "Đánh dấu tất cả đã đọc"
   }
 }

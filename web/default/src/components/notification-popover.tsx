@@ -58,6 +58,7 @@ interface NotificationPopoverProps {
   unreadCount: number
   activeTab: 'notice' | 'announcements'
   onTabChange: (tab: 'notice' | 'announcements') => void
+  onMarkAllAsRead: () => void
   notice: string
   announcements: AnnouncementItem[]
   loading: boolean
@@ -296,6 +297,7 @@ export function NotificationPopover({
   unreadCount,
   activeTab,
   onTabChange,
+  onMarkAllAsRead,
   notice,
   announcements,
   loading,
@@ -365,7 +367,15 @@ export function NotificationPopover({
           </TabsContent>
         </Tabs>
 
-        <div className='flex justify-end'>
+        <div className='flex items-center justify-between gap-2'>
+          <Button
+            size='sm'
+            variant='outline'
+            onClick={onMarkAllAsRead}
+            disabled={unreadCount === 0}
+          >
+            {t('Mark all as read')}
+          </Button>
           <Button size='sm' onClick={() => onOpenChange(false)}>
             {t('Close')}
           </Button>
