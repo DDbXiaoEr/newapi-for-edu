@@ -147,6 +147,18 @@ export interface ManageUserQuotaPayload {
   value: number
 }
 
+export interface BatchAdjustUsersQuotaPayload {
+  ids: number[]
+  mode: QuotaAdjustMode
+  value: number
+}
+
+export interface BatchAdjustUsersQuotaResponse {
+  updated: number
+  skipped: number
+  ids: number[]
+}
+
 // ============================================================================
 // Dialog Types
 // ============================================================================

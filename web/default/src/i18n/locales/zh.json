@@ -7364,6 +7364,12 @@
     "Email not set": "邮箱未设置",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "您的账号尚未设置邮箱，请前往身份认证平台设置邮箱，下次登录时会自动同步邮箱信息。",
     "Ongoing": "进行中",
-    "Mark all as read": "全部标为已读"
+    "Mark all as read": "全部标为已读",
+    "Batch Adjust Quota": "批量调整额度",
+    "Add {{amount}} to each of the {{count}} selected users": "为选中的 {{count}} 个用户各增加 {{amount}}",
+    "Subtract {{amount}} from each of the {{count}} selected users": "从选中的 {{count}} 个用户各扣除 {{amount}}",
+    "Set the quota of {{count}} selected users to {{amount}}": "将选中的 {{count}} 个用户额度设为 {{amount}}",
+    "Adjusted quota for {{updated}} users": "已为 {{updated}} 个用户调整额度",
+    "Adjusted quota for {{updated}} users, skipped {{skipped}}": "已为 {{updated}} 个用户调整额度，跳过 {{skipped}} 个"
   }
 }

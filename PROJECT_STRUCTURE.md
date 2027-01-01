@@ -257,6 +257,7 @@ newapi_2_-edu/
 │   ├── user.go
 │   ├── user_manage_test.go
 │   ├── user_quota.go
+│   ├── user_quota_batch_test.go
 │   ├── vendor_meta.go
 │   ├── video_proxy.go
 │   ├── wechat.go
@@ -2887,6 +2888,7 @@ newapi_2_-edu/
 │   │   │   │   ├── users/
 │   │   │   │   │   ├── components/
 │   │   │   │   │   │   ├── __tests__/
+│   │   │   │   │   │   │   ├── batch-quota.test.tsx
 │   │   │   │   │   │   │   ├── group-filter.test.tsx
 │   │   │   │   │   │   │   ├── permissions.test.tsx
 │   │   │   │   │   │   │   ├── quota-display.test.tsx
@@ -2898,8 +2900,10 @@ newapi_2_-edu/
 │   │   │   │   │   │   │   │   ├── users-assign-group-dialog.test.tsx
 │   │   │   │   │   │   │   ├── user-binding-dialog.tsx
 │   │   │   │   │   │   │   ├── users-assign-group-dialog.tsx
+│   │   │   │   │   │   ├── batch-user-quota-dialog.tsx
 │   │   │   │   │   │   ├── data-table-bulk-actions.tsx
 │   │   │   │   │   │   ├── data-table-row-actions.tsx
+│   │   │   │   │   │   ├── quota-adjustment-fields.tsx
 │   │   │   │   │   │   ├── user-quota-cell.tsx
 │   │   │   │   │   │   ├── user-quota-dialog.tsx
 │   │   │   │   │   │   ├── users-columns.tsx

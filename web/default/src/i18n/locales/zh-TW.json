@@ -7306,6 +7306,12 @@
     "Email not set": "郵箱未設定",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "您的賬號尚未設定郵箱，請前往身份認證平台設定郵箱，下次登入時會自動同步郵箱資訊。",
     "Ongoing": "進行中",
-    "Mark all as read": "全部標為已讀"
+    "Mark all as read": "全部標為已讀",
+    "Batch Adjust Quota": "批次調整額度",
+    "Add {{amount}} to each of the {{count}} selected users": "為選取的 {{count}} 位使用者各增加 {{amount}}",
+    "Subtract {{amount}} from each of the {{count}} selected users": "從選取的 {{count}} 位使用者各扣除 {{amount}}",
+    "Set the quota of {{count}} selected users to {{amount}}": "將選取的 {{count}} 位使用者額度設為 {{amount}}",
+    "Adjusted quota for {{updated}} users": "已為 {{updated}} 位使用者調整額度",
+    "Adjusted quota for {{updated}} users, skipped {{skipped}}": "已為 {{updated}} 位使用者調整額度，略過 {{skipped}} 位"
   }
 }

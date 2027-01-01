@@ -7306,6 +7306,12 @@
     "Email not set": "E-mail non défini",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "Votre compte n'a pas encore défini d'adresse e-mail. Veuillez définir votre adresse e-mail sur la plateforme d'authentification d'identité. Votre adresse e-mail sera synchronisée automatiquement lors de votre prochaine connexion.",
     "Ongoing": "En cours",
-    "Mark all as read": "Tout marquer comme lu"
+    "Mark all as read": "Tout marquer comme lu",
+    "Batch Adjust Quota": "Ajuster le quota en lot",
+    "Add {{amount}} to each of the {{count}} selected users": "Ajouter {{amount}} à chacun des {{count}} utilisateurs sélectionnés",
+    "Subtract {{amount}} from each of the {{count}} selected users": "Soustraire {{amount}} à chacun des {{count}} utilisateurs sélectionnés",
+    "Set the quota of {{count}} selected users to {{amount}}": "Définir le quota des {{count}} utilisateurs sélectionnés à {{amount}}",
+    "Adjusted quota for {{updated}} users": "Quota ajusté pour {{updated}} utilisateurs",
+    "Adjusted quota for {{updated}} users, skipped {{skipped}}": "Quota ajusté pour {{updated}} utilisateurs, {{skipped}} ignorés"
   }
 }

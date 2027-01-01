@@ -7364,6 +7364,12 @@
     "Email not set": "Email not set",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.",
     "Ongoing": "Ongoing",
-    "Mark all as read": "Mark all as read"
+    "Mark all as read": "Mark all as read",
+    "Batch Adjust Quota": "Batch Adjust Quota",
+    "Add {{amount}} to each of the {{count}} selected users": "Add {{amount}} to each of the {{count}} selected users",
+    "Subtract {{amount}} from each of the {{count}} selected users": "Subtract {{amount}} from each of the {{count}} selected users",
+    "Set the quota of {{count}} selected users to {{amount}}": "Set the quota of {{count}} selected users to {{amount}}",
+    "Adjusted quota for {{updated}} users": "Adjusted quota for {{updated}} users",
+    "Adjusted quota for {{updated}} users, skipped {{skipped}}": "Adjusted quota for {{updated}} users, skipped {{skipped}}"
   }
 }

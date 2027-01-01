@@ -7306,6 +7306,12 @@
     "Email not set": "メールアドレス未設定",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "アカウントにメールアドレスが設定されていません。認証プラットフォームでメールアドレスを設定してください。次回ログイン時に自動的に同期されます。",
     "Ongoing": "進行中",
-    "Mark all as read": "すべて既読にする"
+    "Mark all as read": "すべて既読にする",
+    "Batch Adjust Quota": "クォータを一括調整",
+    "Add {{amount}} to each of the {{count}} selected users": "選択した {{count}} ユーザーにそれぞれ {{amount}} を追加",
+    "Subtract {{amount}} from each of the {{count}} selected users": "選択した {{count}} ユーザーからそれぞれ {{amount}} を差し引く",
+    "Set the quota of {{count}} selected users to {{amount}}": "選択した {{count}} ユーザーのクォータを {{amount}} に設定",
+    "Adjusted quota for {{updated}} users": "{{updated}} ユーザーのクォータを調整しました",
+    "Adjusted quota for {{updated}} users, skipped {{skipped}}": "{{updated}} ユーザーのクォータを調整しました（{{skipped}} ユーザーをスキップ）"
   }
 }

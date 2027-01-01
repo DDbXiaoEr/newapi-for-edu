@@ -7306,6 +7306,12 @@
     "Email not set": "Chưa thiết lập email",
     "Your account has not set an email address yet. Please set your email address on the identity authentication platform. Your email will be synchronized automatically on your next login.": "Tài khoản của bạn chưa thiết lập địa chỉ email. Vui lòng thiết lập địa chỉ email trên nền tảng xác thực danh tính. Email sẽ được tự động đồng bộ trong lần đăng nhập tiếp theo.",
     "Ongoing": "Đang diễn ra",
-    "Mark all as read": "Đánh dấu tất cả đã đọc"
+    "Mark all as read": "Đánh dấu tất cả đã đọc",
+    "Batch Adjust Quota": "Điều chỉnh hạn mức hàng loạt",
+    "Add {{amount}} to each of the {{count}} selected users": "Thêm {{amount}} cho từng người trong {{count}} người dùng đã chọn",
+    "Subtract {{amount}} from each of the {{count}} selected users": "Trừ {{amount}} từng người trong {{count}} người dùng đã chọn",
+    "Set the quota of {{count}} selected users to {{amount}}": "Đặt hạn mức của {{count}} người dùng đã chọn thành {{amount}}",
+    "Adjusted quota for {{updated}} users": "Đã điều chỉnh hạn mức cho {{updated}} người dùng",
+    "Adjusted quota for {{updated}} users, skipped {{skipped}}": "Đã điều chỉnh hạn mức cho {{updated}} người dùng, bỏ qua {{skipped}}"
   }
 }
