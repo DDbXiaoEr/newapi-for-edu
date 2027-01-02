@@ -18,7 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import type { OnChangeFn, SortingState } from '@tanstack/react-table'
+import type {
+  OnChangeFn,
+  RowSelectionState,
+  SortingState,
+} from '@tanstack/react-table'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -182,10 +186,48 @@ export function UsersTable() {
 
   const users = data?.items || []
 
+  // Selection is tracked by user id across pages; kept rows are reused so
+  // users selected on earlier pages stay available to bulk actions.
+  const [selectedUsersById, setSelectedUsersById] = useState<
+    Record<string, User>
+  >({})
+  const rowSelection = useMemo<RowSelectionState>(
+    () =>
+      Object.fromEntries(
+        Object.keys(selectedUsersById).map((id) => [id, true])
+      ),
+    [selectedUsersById]
+  )
+  const handleRowSelectionChange: OnChangeFn<RowSelectionState> = (updater) => {
+    const nextSelection =
+      typeof updater === 'function' ? updater(rowSelection) : updater
+    setSelectedUsersById((previous) => {
+      const next: Record<string, User> = {}
+      for (const [id, selected] of Object.entries(nextSelection)) {
+        if (!selected) continue
+        const existing = previous[id]
+        if (existing) {
+          next[id] = existing
+          continue
+        }
+        const user = users.find((item) => String(item.id) === id)
+        if (user) next[id] = user
+      }
+      return next
+    })
+  }
+  const selectedUsers = useMemo(
+    () => Object.values(selectedUsersById),
+    [selectedUsersById]
+  )
+
   const { table } = useDataTable({
     data: users,
     columns,
     enableRowSelection: true,
+    getRowId: (row) => String(row.id),
+    rowSelection,
+    onRowSelectionChange: handleRowSelectionChange,
     columnFilters,
     globalFilter,
     pagination,
@@ -257,7 +299,9 @@ export function UsersTable() {
         if (!isDisabledUserRow(row.original)) return undefined
         return isMobile ? DISABLED_ROW_MOBILE : DISABLED_ROW_DESKTOP
       }}
-      bulkActions={<DataTableBulkActions table={table} />}
+      bulkActions={
+        <DataTableBulkActions table={table} selectedUsers={selectedUsers} />
+      }
     />
   )
 }

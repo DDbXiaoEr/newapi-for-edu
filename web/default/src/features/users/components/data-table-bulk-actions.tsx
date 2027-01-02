@@ -29,22 +29,28 @@ import { BatchUserQuotaDialog } from './batch-user-quota-dialog'
 
 interface DataTableBulkActionsProps {
   table: Table<User>
+  /** All selected users, including rows selected on other pages. */
+  selectedUsers?: User[]
 }
 
-export function DataTableBulkActions({ table }: DataTableBulkActionsProps) {
+export function DataTableBulkActions(props: DataTableBulkActionsProps) {
   const { t } = useTranslation()
   const [quotaTargets, setQuotaTargets] = useState<User[] | null>(null)
-  const selectedRows = table.getFilteredSelectedRowModel().rows
+  const tableSelectedRows = props.table.getFilteredSelectedRowModel().rows
+  const selectedUsers =
+    props.selectedUsers ?? tableSelectedRows.map((row) => row.original)
 
   return (
     <>
-      <BulkActionsToolbar table={table} entityName='user'>
+      <BulkActionsToolbar
+        table={props.table}
+        entityName='user'
+        selectedCount={selectedUsers.length}
+      >
         <Button
           variant='outline'
           size='sm'
-          onClick={() =>
-            setQuotaTargets(selectedRows.map((row) => row.original))
-          }
+          onClick={() => setQuotaTargets(selectedUsers)}
         >
           <Coins aria-hidden='true' />
           {t('Batch Adjust Quota')}
@@ -57,7 +63,7 @@ export function DataTableBulkActions({ table }: DataTableBulkActionsProps) {
         }}
         users={quotaTargets ?? []}
         onSuccess={() => {
-          table.resetRowSelection()
+          props.table.resetRowSelection()
           setQuotaTargets(null)
         }}
       />
